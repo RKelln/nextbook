@@ -270,7 +270,21 @@ Measured 2026-11-03. Not used in the first release; recorded so nobody re-measur
 
 - **Open Library** `openlibrary.org/search.json?q=<words>`: CORS `*`, fast; title, author, first year, subjects,
   edition count. Its subjects are a different vocabulary, so they would need their own mapping. `/works/<id>.json`
-  timed out repeatedly.
+  timed out repeatedly. The maintainer's later judgement: its subjects are too sketchy to use.
+- **Library of Congress catalogue** (measured 2026-11-26). SRU at
+  `http://lx2.loc.gov:210/LCDB?operation=searchRetrieve&version=1.1&recordSchema=mods&query=dc.title="<t>" and dc.creator="<last>"`:
+  no key, full MODS records with LC subject headings, LC genre terms and BISAC. LC catalogue records are free to reuse
+  (the Library's stated policy; its terms page not re-read). Plain http on port 210, so it suits `tools/find.py`, not a
+  browser page. **For books the library holds it adds almost nothing:** the library's `subjectHeadings` already carry
+  the same LC headings (plus FAST and BISAC), because its records are largely copy-cataloguing. On the 8 Le Guin works
+  from one "le guin" search page, 4 got nothing new and the rest got only form words ("Novels", "Fantasy fiction.",
+  "Fantastic fiction.", "Romans") or, once, a few topics ("Thieves", "Tombs", "Wizards" for *The Tombs of Atuan*). The
+  library's records were richer on every book. Untested: recent, Canadian or small-press titles, where both sides may be
+  thin; Library and Archives Canada would be the place to try for those.
+- **LC subject and genre lists** `id.loc.gov/authorities/subjects/suggest2?q=<words>`: CORS `*`, no key. The headings
+  themselves, not books: useful for explaining or grouping a heading, not for finding anything.
+- **loc.gov JSON API** (`www.loc.gov/books/?fo=json`): a bot challenge (403) from a script, and mostly digital
+  collections. Not a catalogue source.
 - **Wikipedia** REST summary: CORS `*`, CC BY-SA. A title-plus-author search returned the author's page about a quarter
   of the time, and the search endpoint returned 429 after about eight requests.
 - **Google Books**: 429 on the first unauthenticated call; 1,000 a day with a key.
