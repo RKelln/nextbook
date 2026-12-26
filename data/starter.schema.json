@@ -1,0 +1,184 @@
+{
+  "title": "starter.json, the big starting list (tools/starter/)",
+  "type": "object",
+  "required": [
+    "schema",
+    "fetched",
+    "facets",
+    "works"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "type": "string",
+      "enum": [
+        "nextbook/starter-1"
+      ]
+    },
+    "fetched": {
+      "type": "string",
+      "minLength": 10
+    },
+    "facets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "label",
+          "kind",
+          "works"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "genre",
+              "topic",
+              "section",
+              "bisac",
+              "mood",
+              "pace"
+            ]
+          },
+          "works": {
+            "type": "integer",
+            "minimum": 2
+          }
+        }
+      }
+    },
+    "works": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "groupKey",
+          "title",
+          "author",
+          "authorKey",
+          "year",
+          "formats",
+          "contentType",
+          "audience",
+          "series",
+          "facets",
+          "checked"
+        ],
+        "additionalProperties": false,
+        "x-forbiddenKeys": [
+          "description",
+          "jacket",
+          "rating"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "groupKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author": {
+            "type": "string",
+            "minLength": 1
+          },
+          "authorKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "FICTION",
+              "NONFICTION"
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "ADULT",
+              "TEEN",
+              "JUVENILE"
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "callNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "facets": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "checked": {
+            "type": "string",
+            "enum": [
+              "",
+              "library",
+              "openlibrary"
+            ]
+          },
+          "cover": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pages": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "seriesNumber": {
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -45,6 +45,7 @@ WORKSHOP_DATA = "data/workshop.js"  # the folder's workshop flag; never packed (
 INBOX_DATA = "data/inbox.js"        # one machine's message from a helper; never packed
 DISTANCE_DATA = "data/distance.js"  # one person's travel times from one start point; never packed
 # Files in data/ that belong to one person's machine and are never copied into the starter either.
+FULL_LIST = ("starter.json", "starter.schema.json")   # the big list; a workshop folder stays on the small one
 PERSONAL_DATA = ("distance-map.json", "distance-transit-cache.json", "found.json")
 # Commands and skills for tools the starter does not carry, so it never points at a missing file.
 NOT_IN_STARTER = ("distance-map",)
@@ -650,7 +651,7 @@ def build_starter():
 
     # The canonical data and its schemas, and the briefs.
     for path in sorted((ROOT / "data").glob("*.json")):
-        if path.name in PERSONAL_DATA:
+        if path.name in PERSONAL_DATA + FULL_LIST:
             continue
         copy_into(out, str(path.relative_to(ROOT)))
     for path in sorted((ROOT / "docs" / "modes").glob("*.md")):

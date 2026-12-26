@@ -575,3 +575,38 @@ authors left out for now (it may become a setting later).
 - Not done: an agent route with no copy and paste (a `/suggest` skill writing picks the app shows). It is the next step if
   this one holds up.
 
+
+## D47. A finished app for readers; the workshop version is a tag (2026-12-25, the maintainer)
+
+The app grew up as a workshop starter: sixty books, one mode, and eleven briefs left unbuilt on purpose. The hosted copy
+is now for people who want a book. The workshop version is the tag `workshop-2026`, and a workshop builds its set from
+that tag. On `main` the menu of modes gets built, which replaces the rule in `AGENTS.md` that kept them out.
+
+## D48. Finding a book is the product, and each way of finding one is a matchmaker (2026-12-25, the maintainer)
+
+Other apps track books. This one helps a person find the next one they will, with luck, love. The home screen asks "How do
+you want to find it?" and offers many ways, because different people want different things at different times: quick, a
+shake-up, going deeper, with other people. Each is played differently (a blind date is unwrapped, a path has steps) and all
+end on the same book page. On the page the word is **matchmaker**; in the code and the contract it is still **mode**, so a
+mode somebody wrote keeps working. "My books" is the supporting part: it makes the matches better.
+
+## D49. A starting list of books people borrow, tagged by a model and labelled (2026-12-25, the maintainer)
+
+`data/starter.json` carries about 1,650 books (`tools/starter/README.md` has the sources). It replaces the batch catalogue
+fetch of D28 and T8.11, which will not be built: the catalogue platform's terms do not allow automated collection (read
+2026-12-25 on another library's copy; the library's own copy still to be read).
+
+- Genre, topics, mood and pace come from what a model remembers of the book, from a fixed word list. It may say it does not
+  know a book, and then the book is left out. `checked` says who agrees with the form and a genre: a public library's
+  subject headings, Open Library, or nobody yet. The page says which. Topics, mood and pace are opinions.
+- This changes D5's neighbour rule, "no model except between six finalists": a model also works **ahead of time**, on
+  public facts about books, with nothing about any reader. At run time the arithmetic is as before.
+- Sources with terms that limit automated use stay out of the hosted app. In a downloaded copy they are off until the
+  person turns them on, after a notice that says what is contacted, what is sent and where the rules are.
+
+## D50. The shelf's titles may go to a model, after a yes, each time (2026-12-25, the maintainer)
+
+"Ask about my whole shelf" needs the titles: a friend who has read the book has to know what you liked. This is a separate,
+optional step. Before each send the page shows exactly what will be sent and to whom, and nothing goes without a yes. Every
+other prompt keeps the rule of D34 and D46: the shelf as numbers only. The written-ahead notes and links need no titles
+from anyone, so the ordinary way through the app still sends nothing.

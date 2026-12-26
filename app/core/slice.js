@@ -1,8 +1,9 @@
 'use strict';
 // The pool: the books the app knows about, and how they are read.
 //
-// It joins three data files into one list. `slice` is the starting list; `tags` are our own
-// words for a work (mood, pace, a note); `found` is what a person's helper fetched because
+// It joins up to four data files into one list. `slice` is the starting list; `tags` are our own
+// words for a work (mood, pace, a note); `starter` is the big list a finished copy
+// carries (tools/starter/), absent in a workshop copy; `found` is what a person's helper fetched because
 // they asked. Nothing here touches the page, the clock or the network.
 //
 // The public API (docs/ARCHITECTURE.md "The data files", docs/BUILD.md T2.2):
@@ -22,6 +23,7 @@
 
   var FOUND_SCHEMA = 'nextbook/found-1';
   var TAGS_SCHEMA = 'nextbook/tags-1';
+  var STARTER_SCHEMA = 'nextbook/starter-1';
 
   // The same rule the data was built with (adapters/pack/pack_to_slice.py and
   // adapters/bibliocommons/normalise.py): surname plus the first initial, and a surname
@@ -226,6 +228,23 @@
     return target;
   }
 
+  // A starter book that is already in the slice: the slice's entry stays (its id, its key, our
+  // own words) and takes the starter's facets and the few facts only the starter has. Its id is
+  // ours and not a catalogue record, so it is never kept as a recordId.
+  function fold(target, extra) {
+    var theirs = Array.isArray(extra.facets) ? extra.facets : [];
+    for (var i = 0; i < theirs.length; i++) {
+      if (kindOf(theirs[i]) === 'section') continue; // the slice has already said where it is shelved
+      if (str(theirs[i]) && target.facets.indexOf(theirs[i]) === -1) target.facets.push(theirs[i]);
+    }
+    ['cover', 'pages', 'checked', 'seriesNumber'].forEach(function (k) {
+      if (has(extra, k) && !has(target, k)) target[k] = extra[k];
+    });
+    if (Array.isArray(extra.series) && !(target.series || []).length) target.series = extra.series.slice();
+    if (str(extra.groupKey) && !has(state.byGroupKey, extra.groupKey)) state.byGroupKey[extra.groupKey] = target;
+    return target;
+  }
+
   // Do two records name the same author? A key is trusted when both sides have one and the
   // two agree; otherwise the names are compared as the pool compares names. A found record
   // with no key, or with the key in another spelling ("Le Guin, Ursula K."), must enrich the
@@ -305,6 +324,30 @@
         }
         if (tagWorks && str(work.groupKey) && isObj(tagWorks[work.groupKey])) {
           state.tags[work.groupKey] = clone(tagWorks[work.groupKey]) || {};
+        }
+      }
+
+      // 1b. The big starting list, when this copy carries it. A book the slice has is folded
+      //     into it; the rest join, and a found record can enrich either kind.
+      var starter = Nextbook.data.get('starter');
+      if (isObj(starter) && starter.schema === STARTER_SCHEMA && Array.isArray(starter.works)) {
+        var starterFacets = isObj(starter.facets) ? starter.facets : {};
+        Object.keys(starterFacets).forEach(function (key) {
+          if (has(labels, key) || !isObj(starterFacets[key])) return; // the slice's own words win
+          labels[key] = { label: str(starterFacets[key].label) || fallbackLabel(key), kind: str(starterFacets[key].kind) || kindOf(key) };
+        });
+        for (i = 0; i < starter.works.length; i++) {
+          var book = starter.works[i];
+          if (!isObj(book)) continue;
+          var bookTitle = norm(book.title);
+          var twins = bookTitle && has(sliceByTitle, bookTitle) ? sliceByTitle[bookTitle] : [];
+          var twin = null;
+          for (var q = 0; q < twins.length && !twin; q++) if (sameAuthor(twins[q], book)) twin = twins[q];
+          if (twin) { fold(twin, book); continue; }
+          var joined = addWork(book);
+          if (!joined || !bookTitle) continue;
+          if (!has(sliceByTitle, bookTitle)) sliceByTitle[bookTitle] = [];
+          sliceByTitle[bookTitle].push(joined);
         }
       }
 
