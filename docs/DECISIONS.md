@@ -610,3 +610,18 @@ fetch of D28 and T8.11, which will not be built: the catalogue platform's terms 
 optional step. Before each send the page shows exactly what will be sent and to whom, and nothing goes without a yes. Every
 other prompt keeps the rule of D34 and D46: the shelf as numbers only. The written-ahead notes and links need no titles
 from anyone, so the ordinary way through the app still sends nothing.
+
+## D51. The person's own AI does the matching, from a short list the app makes (2026-12-25, the maintainer)
+
+The friend's notes and links are not written ahead of time for the whole starter list. The app's arithmetic takes the
+person's ratings and cuts the pile to forty varied books. Then the person's own AI (an agent, a chat they paste into, or
+later a connected account) picks up to six and says why, for this person. `app/core/friend.js` has the short list, the
+prompt and the reader; the consent rule is D50's. This replaces D50's last sentence: without an AI, the app still matches
+by arithmetic and shows its own plain reason, but there are no friend's notes to show.
+
+- **Spoilers are the reader's choice.** Spoiler-free is the default. Hard subjects are a separate line that stays closed
+  until asked for. "Spoil me" asks for the whole story, and only then does the prompt ask for it.
+- Everything the model says is labelled as written by AI. A book that was not offered is dropped, and so is a reason that
+  names a book the person never mentioned.
+- `tools/starter/notes.py` stays as the way to write notes ahead of time, and `data/starter/trial/` has 106 of them for
+  design work and tests. The app does not load them.
