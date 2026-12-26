@@ -172,3 +172,67 @@ test('F10: every way works for a shelf of only typed-in books, and a strange add
   ['#book/nothing', '#book/%E0%A4%A', '#ask/nothing'].forEach((hash) => assert.ok(open({ storage, hash }).text().length > 100, hash));
   assert.ok(withPrefix(open({ storage, hash: '#pick' }).doc, 'pick-card-').length >= 6);
 });
+
+const entriesOf = (page) => JSON.parse(page.window.localStorage.getItem('nextbook-own-v1')).entries;
+const cards = (page) => [1, 2, 3, 4, 5, 6].map((i) => page.T('pick-title-' + i).textContent);
+function playing(way) { const page = open(); threeBooks(page); page.T('start-go').click(); page.T('home-' + way).click(); return page; }
+
+test('F11: one press on a pick says "read it, loved it"; only that card changes, and Undo puts it back', () => {
+  const page = playing('pick');
+  const before = cards(page);
+  page.T('pick-read-2-loved').click();
+  const e = entriesOf(page).find((x) => x.title === before[1]);
+  assert.deepStrictEqual([e.state, e.rating, e.again], ['read', 'loved', undefined]);
+  const after = cards(page);
+  assert.ok(!before.includes(after[1]));
+  assert.deepStrictEqual(after.filter((_, i) => i !== 1), before.filter((_, i) => i !== 1), 'the other five hold still');
+  page.T('message-undo').click();
+  assert.strictEqual(entriesOf(page).length, 3);
+  page.T('pick-more').click();
+  assert.ok(cards(page).every((c) => !after.includes(c)), 'six more are six new ones');
+});
+
+test('F12: in This or that, "I would read it again" is a pick and can win; "loved it" swaps the book and keeps the round', () => {
+  const page = playing('pair');
+  const title = (side) => page.T('pair-' + side).childNodes[1].textContent;
+  const a = title('a'), b = title('b');
+  page.T('pair-a-read-loved').click();
+  assert.match(page.T('pair-round').textContent, /1 of 5/);
+  assert.notStrictEqual(title('a'), a);
+  assert.strictEqual(title('b'), b);
+  page.T('message-undo').click();
+  assert.strictEqual(title('a'), a);
+  page.T('pair-a-read-again').click();
+  assert.match(page.T('pair-round').textContent, /2 of 5/);
+  assert.strictEqual(title('a'), a, 'the pick stays on the table');
+  for (let i = 0; i < 4; i++) page.T('pair-a').click();
+  assert.ok(page.text().includes('You landed on ' + a));
+  assert.match(page.text(), /you\u2019d read it again/);
+  page.T('f-back').click();
+  assert.ok(page.has('home-again-1'));
+  assert.strictEqual(entriesOf(page).find((x) => x.title === a).again, true);
+});
+
+test('F13: "neither" in the last round lands on nothing, whatever was kept before', () => {
+  const page = playing('pair');
+  for (let i = 0; i < 4; i++) page.T('pair-a').click();
+  page.T('pair-neither').click();
+  assert.match(page.text(), /No winner this time/);
+});
+
+test('F14: would-read-again is kept apart on My books, told to the AI, and ends with "not for me"', async () => {
+  const page = playing('ask');
+  page.nb.shell.go('shelf');
+  page.T('shelf-again-1').click();
+  page.T('shelf-filter-again').click();
+  assert.strictEqual(withPrefix(page.doc, 'shelf-remove-').length, 1);
+  page.nb.shell.go('ask');
+  page.T('ask-copy').click();
+  await settle();
+  const e = entriesOf(page).find((x) => x.again);
+  assert.ok(page.window.copied.includes(e.title + ' by ' + e.author + ': loved, would read again'));
+  assert.ok(page.T('ask-sent').textContent.includes('would read again'));
+  page.nb.shell.go('shelf');
+  page.T('shelf-rating-1-not-for-me').click();
+  assert.ok(!entriesOf(page).some((x) => x.again));
+});

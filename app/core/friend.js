@@ -49,7 +49,7 @@
       return e && (e.rating || STATE[e.state]) && clean(e.title || (e.work && e.work.title));
     }).map(function (e, i) {
       return { title: clean(e.title || e.work.title), author: clean(e.author || (e.work && e.work.author)),
-        said: SAID[e.rating] || STATE[e.state], rank: e.rating in order ? order[e.rating] : 4, i: i };
+        said: (SAID[e.rating] || STATE[e.state]) + (e.again === true ? ', would read again' : ''), rank: e.rating in order ? order[e.rating] : 4, i: i };
     }).sort(function (a, b) { return a.rank - b.rank || a.i - b.i; }).slice(0, SHELF_MAX)
       .map(function (e) { return { title: e.title, author: e.author, said: e.said }; });
   }

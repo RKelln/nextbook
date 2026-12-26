@@ -28,6 +28,8 @@
 //   store.own(), store.practice(), store.practiceReset()
 //   store.add(entry)        -> {added, changed, kept}
 //   store.setState(key, state, at?), store.setRating(key, rating, at?), store.remove(key)
+//   store.setAgain(key, yes, at?)  `again: true` on an entry: read, and would read again. No key when not. "Not for
+//                           me" clears it
 //   store.others()          -> [{name, entries}]
 //   store.replace(entries)  -> true when storage took the whole shelf, false when it is only
 //                              in memory. It is the file reader's rule: an array of entries,
@@ -404,7 +406,14 @@
     function setRating(key, rating, at) {
       var wanted = rating === null || rating === undefined ? null : String(rating);
       if (wanted !== null && !has(RATINGS, wanted)) return null;
-      return edit(key, function (entry) { entry.rating = wanted; }, at);
+      return edit(key, function (entry) {
+        entry.rating = wanted;
+        if (wanted === 'not-for-me') delete entry.again;
+      }, at);
+    }
+
+    function setAgain(key, yes, at) {
+      return edit(key, function (entry) { if (yes) entry.again = true; else delete entry.again; }, at);
     }
 
     function remove(key) {
@@ -581,6 +590,7 @@
       replace: replace,
       setState: setState,
       setRating: setRating,
+      setAgain: setAgain,
       remove: remove,
       others: others,
       addOther: addOther,

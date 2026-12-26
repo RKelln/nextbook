@@ -22,7 +22,7 @@
   var mem = {};                  // the record, for a browser that would not keep it
   var visit = blank();           // this visit only
   function blank() {
-    return { query: '', from: 'home', more: 0, turn: 0, open: false, pair: null, goal: '', goalQuery: '', loved: '',
+    return { query: '', from: 'home', six: [], shown: [], games: 0, turn: 0, open: false, pair: null, goal: '', goalQuery: '', loved: '',
       ask: { question: '', spoil: false, leave: {}, answer: '', dropped: [], error: '', copied: false }, found: null };
   }
 
@@ -65,6 +65,28 @@
   function shortlist(all) {
     var passed = record().passed;
     return Nextbook.friend.shortlist(all, ui.pool()).filter(function (w) { return passed.indexOf(w.id) === -1; });
+  }
+  function entryFor(work) {
+    return ui.entryOf(work) || entries().filter(function (e) { return e.work && e.work.id === work.id; })[0] || null;
+  }
+
+  // "I've read it", in one press: what they thought, or that they would read it again (D53). Gives back the way to undo.
+  function tellRead(work, what) {
+    var before = ui.store().shelf(), old = entryFor(work);
+    var rating = what !== 'again' ? what : old && (old.rating === 'loved' || old.rating === 'liked') ? old.rating : 'loved';
+    add(work, 'read', rating);
+    ui.store().setAgain(entryFor(work).key, what === 'again', ui.now());
+    return function () { ui.store().replace(before); };
+  }
+  function thanks(work, what, undo) {
+    ui.say(t(what === 'again' ? 'fToldAgain' : what === 'loved' ? 'fToldLoved' : what === 'liked' ? 'fToldLiked' : 'fToldNot', { title: work.title }), undo);
+  }
+  function readRow(test, work, run) {
+    return h('div', { class: 'nb-f-read' }, h('span', { class: 'nb-f-by' }, t('fReadAsk')),
+      h('div', { class: 'nb-rate nb-rate-small', role: 'group', 'aria-label': t('fReadLabel', { title: work.title }) },
+        [['loved', 'fLoved'], ['liked', 'fLiked'], ['not-for-me', 'fNot'], ['again', 'fAgainChip']].map(function (r) {
+          return h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': test + '-' + r[0], on: { click: function () { run(r[0]); } } }, t(r[1]));
+        })));
   }
   function byId(id) {
     var pool = ui.pool();
@@ -194,7 +216,7 @@
     var left = ENOUGH - have.length;
     var foot = h('div', { class: 'nb-f-foot' });
     if (left > 0) foot.appendChild(p(t(left === ENOUGH ? 'fStartNone' : left === 1 ? 'fStartOne' : 'fStartMore', { n: left }), 'nb-f-count', { 'data-test': 'start-count', role: 'status' }));
-    else foot.appendChild(button('start-go', t('fStartGo'), function () { visit.query = ''; visit.found = null; visit.starting = false; ui.go('home'); ui.top(); ui.focusId('nb-f-title'); }, 'nb-button nb-button-big'));
+    else foot.appendChild(button('start-go', t('fStartGo'), function () { visit.query = ''; visit.found = null; visit.starting = false; visit.six = []; ui.go('home'); ui.top(); ui.focusId('nb-f-title'); }, 'nb-button nb-button-big'));
     if (Nextbook.net.books.available()) {
       foot.appendChild(h('p', { class: 'nb-hint', 'data-test': 'start-notice' }, t(booksOn() ? 'fNoticeOn' : 'fNoticeOff') + ' ',
         link('start-books', t(booksOn() ? 'fNoticeStop' : 'fNoticeUse'), function () {
@@ -321,12 +343,13 @@
     sec.appendChild(link('home-add', t('fAddMore'), function () { ui.go('start'); }));
 
     var wants = all.filter(function (e) { return (e.state === 'want' || e.state === 'hold') && e.work; });
-    if (wants.length) {
-      sec.appendChild(h('h3', t('fSaved')));
-      sec.appendChild(h('ul', { class: 'nb-f-strip', 'data-test': 'home-saved' }, wants.slice(0, 8).map(function (e, i) {
-        return h('li', coverButton(e.work, 'home-saved-' + (i + 1), 'nb-cover-m'));
+    [['saved', 'fSaved', wants], ['again', 'fAgainHead', all.filter(function (e) { return e.again === true && e.work; })]].forEach(function (s) {
+      if (!s[2].length) return;
+      sec.appendChild(h('h3', t(s[1])));
+      sec.appendChild(h('ul', { class: 'nb-f-strip', 'data-test': 'home-' + s[0] }, s[2].slice(0, 8).map(function (e, i) {
+        return h('li', coverButton(e.work, 'home-' + s[0] + '-' + (i + 1), 'nb-cover-m'));
       })));
-    }
+    });
     return sec;
   }
 
@@ -342,7 +365,8 @@
         why && why.ai ? p(t('fAiShort'), 'nb-hint') : null,
         h('div', { class: 'nb-f-tools' },
           button('pick-save-' + i, t('fSave'), function () { add(work, 'want'); ui.say(t('fSavedOne', { title: work.title })); }, 'nb-button nb-button-quiet nb-button-small'),
-          link('pick-pass-' + i, t('fPass'), function () { keep(function (r) { r.passed.push(work.id); }); ui.render(); }))));
+          link('pick-pass-' + i, t('fPass'), function () { keep(function (r) { r.passed.push(work.id); }); ui.render(); })),
+        readRow('pick-read-' + i, work, function (what) { thanks(work, what, tellRead(work, what)); })));
   }
 
   function pickView() {
@@ -359,12 +383,21 @@
     }
     var picked = {};
     ai.forEach(function (w) { picked[w.id] = true; });
+    // The six hold still. A book they save, pass on or have read leaves its place to the next best, which already leans
+    // on what they just said; the other five stay where they were.
     var ordered = Nextbook.match.vary(shortlist(all).filter(function (w) { return !picked[w.id]; }), all, 40);
-    var pages = Math.max(1, Math.ceil(ordered.length / SIX));
-    var from = (visit.more % pages) * SIX;
-    sec.appendChild(h('ul', { class: 'nb-f-cards', 'data-test': 'pick-list' }, ordered.slice(from, from + SIX).map(function (w, i) { return pickCard(w, i + 1, all); })));
+    var here_ = {}, spare = ordered.filter(function (w) { here_[w.id] = true; return visit.six.indexOf(w.id) === -1 && visit.shown.indexOf(w.id) === -1; });
+    if (spare.length < SIX) visit.shown = [];
+    var six = [];
+    for (var n = 0; n < SIX; n++) {
+      var held = visit.six[n] && !on[visit.six[n]] && !picked[visit.six[n]] && rec.passed.indexOf(visit.six[n]) === -1 ? byId(visit.six[n]) : null;
+      var got = held || spare.shift();
+      if (got) six.push(got);
+    }
+    visit.six = six.map(function (w) { return w.id; });
+    sec.appendChild(h('ul', { class: 'nb-f-cards', 'data-test': 'pick-list' }, six.map(function (w, i) { return pickCard(w, i + 1, all); })));
     var tools = h('div', { class: 'nb-f-tools' });
-    if (pages > 1) tools.appendChild(button('pick-more', t('fMore'), function () { visit.more += 1; ui.render(); ui.top(); }, 'nb-button nb-button-quiet'));
+    if (spare.length) tools.appendChild(button('pick-more', t('fMore'), function () { visit.shown = visit.shown.concat(visit.six); visit.six = []; ui.render(); ui.top(); }, 'nb-button nb-button-quiet'));
     if (rec.passed.length) tools.appendChild(link('pick-unpass', t(rec.passed.length === 1 ? 'fUnpassOne' : 'fUnpass', { n: rec.passed.length }), function () { keep(function (r) { r.passed = []; }); ui.render(); }));
     sec.appendChild(tools);
     sec.appendChild(h('aside', { class: 'nb-f-box' }, h('h3', t('fAskHead')), p(t('fAskNudge')),
@@ -399,6 +432,11 @@
       body.appendChild(h('div', { class: 'nb-f-stack' },
         button('blind-book', t('fMeet'), function () { goBook(work); }, 'nb-button nb-button-big'),
         button('blind-next', t('fAnother'), next, 'nb-button nb-button-quiet')));
+      if (!entryFor(work)) body.appendChild(readRow('blind-read', work, function (what) {
+        var undo = tellRead(work, what);
+        next();
+        thanks(work, what, function () { undo(); visit.blind = work; visit.open = true; });
+      }));
     } else {
       body.appendChild(h('h2', { class: 'nb-f-title nb-f-quote', id: 'nb-f-title', tabindex: '-1' }, ai ? note.like : Nextbook.match.like(work, facets())));
       if (ai && note.skip) body.appendChild(p(note.skip));
@@ -430,6 +468,9 @@
   }
   function deal(all) {
     var g = { list: shortlist(all), seen: [], kept: [], lost: [], round: 1, two: [] };
+    // One book they would read again may turn up among the new ones, a different one each game.
+    var old = all.filter(function (e) { return e.again === true && e.work; });
+    if (old.length) g.list.splice(5, 0, old[visit.games % old.length].work);
     var a = challenger(g, null);
     g.two = [a, a ? challenger(g, a) : null];
     return g;
@@ -437,6 +478,7 @@
   function choosePair(g, i) {
     if (i === -1) {
       g.lost = g.lost.concat(g.two);
+      g.winner = null;
       var a = challenger(g, null);
       g.two = [a, a ? challenger(g, a) : null];
     } else {
@@ -447,6 +489,20 @@
     g.round += 1;
     ui.render();
     ui.focusId('nb-f-title');
+  }
+  // Read already. "I'd read it again" is a pick like any other. Any other answer teaches the game and swaps that book for
+  // a new one, and the round goes on: a book they are done with cannot be where they land.
+  function readPair(g, i, what) {
+    var work = g.two[i], before = {};
+    ['two', 'seen', 'kept', 'lost'].forEach(function (k) { before[k] = g[k].slice(); });
+    before.round = g.round; before.winner = g.winner;
+    var undo = tellRead(work, what);
+    if (what === 'again') choosePair(g, i);
+    else {
+      (what === 'not-for-me' ? g.lost : g.kept).push(work);
+      g.two[i] = challenger(g, g.two[1 - i]);
+    }
+    thanks(work, what, function () { undo(); Object.keys(before).forEach(function (k) { g[k] = before[k]; }); });
   }
   function leaning(g) {
     var count = {};
@@ -466,7 +522,7 @@
     if (!known(all).length) return needBooks(screen('pair', t('fPair'), HOME()));
     if (!visit.pair) visit.pair = deal(all);
     var g = visit.pair, sec;
-    var again = button('pair-again', t('fAgain'), function () { visit.pair = null; ui.render(); ui.focusId('nb-f-title'); }, 'nb-button nb-button-quiet');
+    var again = button('pair-again', t('fAgain'), function () { visit.pair = null; visit.games += 1; ui.render(); ui.focusId('nb-f-title'); }, 'nb-button nb-button-quiet');
     if (g.round > ROUNDS || !g.two[0] || !g.two[1]) {
       var won = g.winner;
       sec = screen('pair', won ? t('fLanded', { title: won.title }) : t('fNoWinner'), HOME());
@@ -474,6 +530,7 @@
       var lean = leaning(g);
       sec.appendChild(h('div', { class: 'nb-f-won' }, cover(won, 'nb-cover-xl'), h('div',
         p(won.author, 'nb-f-lead'), p(Nextbook.match.like(won, facets())), lean ? p(lean, null, { 'data-test': 'pair-lean' }) : null,
+        (entryFor(won) || {}).again ? p(t('fWouldAgain')) : null,
         h('div', { class: 'nb-f-stack' }, button('pair-book', t('fSeeBook'), function () { goBook(won); }, 'nb-button nb-button-big'), again))));
       return sec;
     }
@@ -481,9 +538,11 @@
     sec.appendChild(p(t('fRound', { n: g.round, of: ROUNDS }), 'nb-f-count', { 'data-test': 'pair-round' }));
     var row = h('div', { class: 'nb-f-twoup' });
     g.two.forEach(function (w, i) {
-      row.appendChild(h('button', { type: 'button', class: 'nb-f-side', 'data-test': 'pair-' + (i ? 'b' : 'a'), on: { click: function () { choosePair(g, i); } } },
+      var mine = entryFor(w), side = 'pair-' + (i ? 'b' : 'a');
+      row.appendChild(h('div', { class: 'nb-f-half' }, h('button', { type: 'button', class: 'nb-f-side', 'data-test': side, on: { click: function () { choosePair(g, i); } } },
         cover(w, 'nb-cover-xl'), h('strong', w.title), h('span', { class: 'nb-f-by' }, w.author),
-        h('span', { class: 'nb-f-sideline' }, Nextbook.match.like(w, facets()))));
+        h('span', { class: 'nb-f-sideline' }, Nextbook.match.like(w, facets()))),
+      mine && mine.again ? p(t('fWouldAgain'), 'nb-f-by') : readRow(side + '-read', w, function (what) { readPair(g, i, what); })));
     });
     sec.appendChild(row);
     sec.appendChild(h('div', { class: 'nb-f-tools nb-f-center' }, button('pair-neither', t('fNeither'), function () { choosePair(g, -1); }, 'nb-button nb-button-quiet')));
@@ -514,7 +573,8 @@
         if (i) li.appendChild(p(stepWords(stops[i - 1], w), 'nb-f-stepwhy'));
         li.appendChild(h('div', { class: 'nb-f-row' }, coverButton(w, 'path-open-' + (i + 1), 'nb-cover-p'), h('div', { class: 'nb-f-rowbody' },
           h('span', { class: 'nb-f-by' }, t(i === 0 ? (start.rating === 'loved' ? 'fYouLoved' : 'fYouLiked') : i === 3 ? 'fGoing' : 'fThen')),
-          h('strong', w.title), h('span', { class: 'nb-f-by' }, w.author + (w.pages ? ', ' + t('fPages', { n: w.pages }) : '')))));
+          h('strong', w.title), h('span', { class: 'nb-f-by' }, w.author + (w.pages ? ', ' + t('fPages', { n: w.pages }) : '')),
+          i === 1 || i === 2 ? readRow('path-read-' + i, w, function (what) { thanks(w, what, tellRead(w, what)); }) : null)));
         ol.appendChild(li);
       });
       sec.appendChild(ol);
@@ -620,10 +680,12 @@
     var two = h('div', { class: 'nb-f-two' });
     if (saved) two.appendChild(p(t('fIsSaved'), 'nb-f-state', { 'data-test': 'book-saved' }));
     else if (!read) two.appendChild(button('book-save', t('fSave'), function () { add(work, 'want'); ui.render(); }, 'nb-button nb-button-quiet'));
-    if (!read) two.appendChild(button('book-read', t('fRead'), function () { add(work, 'read'); ui.render(); }, 'nb-button nb-button-quiet'));
     if (two.childNodes.length) actions.appendChild(two);
+    if (!read) actions.appendChild(readRow('book-read', work, function (what) { thanks(work, what, tellRead(work, what)); }));
     if (read) {
-      actions.appendChild(h('div', { class: 'nb-f-rated' }, p(t('fHowWas')), ratings('book-rate', entry.rating, function (r) { ui.store().setRating(entry.key, r, ui.now()); ui.render(); }, t('fHowWas'))));
+      actions.appendChild(h('div', { class: 'nb-f-rated' }, p(t('fHowWas')), ratings('book-rate', entry.rating, function (r) { ui.store().setRating(entry.key, r, ui.now()); ui.render(); }, t('fHowWas')),
+        entry.rating === 'not-for-me' ? null : h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': 'book-again', 'aria-pressed': entry.again ? 'true' : 'false',
+          on: { click: function () { ui.store().setAgain(entry.key, !entry.again, ui.now()); ui.render(); } } }, t('fAgainChip'))));
     }
     if (entry) actions.appendChild(link('book-remove', t('fTakeOff'), function () { ui.store().remove(entry.key); ui.render(); }));
     sec.appendChild(actions);
@@ -675,7 +737,7 @@
       second.appendChild(h('ul', { class: 'nb-f-sent', 'data-test': 'ask-sent' }, rows.map(function (e, i) {
         return h('li', h('label', { class: 'nb-f-check' }, h('input', { type: 'checkbox', checked: !a.leave[e.key], 'data-test': 'ask-send-' + (i + 1),
           on: { change: function (ev) { a.leave[e.key] = !ev.target.checked; ui.render(); } } }),
-        h('span', h('strong', e.title), ' ' + t(e.rating === 'loved' ? 'fSaidLoved' : e.rating === 'liked' ? 'fSaidLiked' : e.rating === 'ok' ? 'fSaidOk' : e.rating === 'not-for-me' ? 'fSaidNot' : 'fSaidRead'))));
+        h('span', h('strong', e.title), ' ' + t(e.rating === 'loved' ? 'fSaidLoved' : e.rating === 'liked' ? 'fSaidLiked' : e.rating === 'ok' ? 'fSaidOk' : e.rating === 'not-for-me' ? 'fSaidNot' : 'fSaidRead') + (e.again === true ? ', ' + t('fSaidAgain') : ''))));
       })));
     }
     var words = h('textarea', { class: 'nb-model-prompt', rows: '10', readonly: true, 'data-test': 'ask-prompt', 'aria-label': t('fWords') }, prompt.text);
@@ -796,7 +858,9 @@
     fFromWhere: 'Start from another book', fOtherGoal: 'Choose another book to reach',
     fSkipIf: 'Skip it if', fHeavy: 'Heavy topics', fSpoil: 'Spoil me: the whole story', fWrong: 'This is wrong', fWrongDone: 'Taken away. You can ask your AI again any time.',
     fSeriesN: 'Book {n} of {name}', fSeries: 'Part of {name}',
-    fLibrary: 'Find it at the library', fRead: 'Already read it', fIsSaved: 'Saved for later', fHowWas: 'How was it?', fTakeOff: 'Take it off my books', fNear: 'Close to this one',
+    fLibrary: 'Find it at the library', fReadAsk: 'Read it already?', fReadLabel: 'You\u2019ve read {title}', fAgainChip: 'I\u2019d read it again', fWouldAgain: 'You\u2019ve read it, and you\u2019d read it again.', fAgainHead: 'To read again', fSaidAgain: 'would read again',
+    fToldLoved: 'Read, and loved: {title}.', fToldLiked: 'Read, and liked: {title}.', fToldNot: 'Read, and not for you: {title}.', fToldAgain: 'You\u2019d read {title} again. It is under To read again.',
+    fIsSaved: 'Saved for later', fHowWas: 'How was it?', fTakeOff: 'Take it off my books', fNear: 'Close to this one',
     fNoBook: 'That book is not in this copy', fNoBookLead: 'The link may come from another copy of Nextbook.',
     fAskOneHead: 'What would a friend say?', fAskOneLead: 'Ask your AI what this one is like, and whether it suits you.', fAskOneTitle: 'Ask your AI about {title}',
     fSpoilHead: 'Like to know the ending first?', fSpoilLead: 'Ask your AI for the whole story.', fSpoilAsk: 'Spoil me',

@@ -563,6 +563,12 @@
     controls.appendChild(stateGroup(entry, index));
     var question = ratingQuestion(entry);
     if (question) controls.appendChild(ratingGroup(entry, index, question));
+    if (entry.state === 'read' && entry.rating !== 'not-for-me') {
+      controls.appendChild(h('button', {
+        type: 'button', class: 'nb-chip nb-chip-again', 'aria-pressed': entry.again === true ? 'true' : 'false', 'data-test': 'shelf-again-' + index,
+        on: { click: function () { state.store.setAgain(entry.key, entry.again !== true, nowText()); render(); } }
+      }, t('againChip')));
+    }
     // A book to read is the hold list: it can go straight to the library's Place hold.
     if ((entry.state || 'want') === 'want') {
       var hold = holdLinkNode(work || entry, 'shelf-hold-' + index);
@@ -621,10 +627,10 @@
   // Show the whole shelf, or one state of it. The filter is for this visit only; it never
   // changes what the find screen reads, which is always the whole shelf.
   function shelfFilter(entries) {
-    var counts = { all: entries.length, want: 0, hold: 0, reading: 0, read: 0, stopped: 0 };
+    var counts = { all: entries.length, again: entries.filter(function (e) { return e.again === true; }).length, want: 0, hold: 0, reading: 0, read: 0, stopped: 0 };
     entries.forEach(function (e) { var st = e.state || 'want'; if (has(counts, st)) counts[st] += 1; });
     var bar = h('div', { class: 'nb-filter', role: 'group', 'aria-label': t('filterLabel'), 'data-test': 'shelf-filter' });
-    [{ value: 'all', label: t('filterAll') }].concat(stateOptions()).forEach(function (o) {
+    [{ value: 'all', label: t('filterAll') }].concat(stateOptions(), { value: 'again', label: t('againChip') }).forEach(function (o) {
       if (o.value !== 'all' && !counts[o.value] && state.shelfFilter !== o.value) return;
       var on = (state.shelfFilter || 'all') === o.value;
       bar.appendChild(h('button', {
@@ -645,7 +651,7 @@
     var wrap = h('div', { class: 'nb-shelf-list' });
     if (entries.length > 1) wrap.appendChild(shelfFilter(entries));
     var want = state.shelfFilter || 'all';
-    var shown = want === 'all' ? entries : entries.filter(function (e) { return (e.state || 'want') === want; });
+    var shown = want === 'all' ? entries : entries.filter(function (e) { return want === 'again' ? e.again === true : (e.state || 'want') === want; });
     if (!shown.length) {
       wrap.appendChild(p(t('filterEmpty'), 'nb-empty', { 'data-test': 'shelf-filter-empty' }));
       return wrap;
@@ -4055,7 +4061,13 @@
     store: function () { return state.store; },
     pool: poolResult, workFor: workFor, entryOf: shelfEntryOf, linkFor: linkFor, bookFromWork: bookFromWork,
     now: nowText, workshop: isWorkshop, render: render, go: go, clear: clear, p: p, button: button,
-    say: function (text) { state.message = text; state.messageAction = null; render(); },
+    // `undo` puts one button on the note, for that note only.
+    say: function (text, undo) {
+      state.message = text;
+      state.messageAction = undo ? { message: text, label: t('undoButton'), test: 'message-undo',
+        run: function () { state.message = ''; state.messageAction = null; undo(); render(); } } : null;
+      render();
+    },
     copy: writeClipboard, select: selectTest, focus: refocus,
     focusId: function (id) { var el = doc.getElementById(id); if (el && el.focus) el.focus(); },
     find: function (test) {
@@ -4462,6 +4474,8 @@
     footLabel: 'More',
     footPile: 'Every book in this copy',
     footTest: 'Check this copy',
+    undoButton: 'Undo',
+    againChip: 'Would read again',
     footPractice: 'Try it with made-up books',
     navFind: 'Suggestions',
     navShelf: 'Shelf',

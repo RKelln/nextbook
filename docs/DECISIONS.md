@@ -640,3 +640,13 @@ catalogue, for the words they typed, and show its covers. This widens rule 7 fro
 - A book found this way is kept whole on the shelf entry (`book`), with its subjects read in the app's own words
   (`match.facetsFrom`), so it counts toward the next match.
 - The app opens on the person's own shelf unless they chose the practice one before. A workshop copy is unchanged.
+
+## D53. "I've read it" is one press, and "I'd read it again" is its own thing (2026-12-25, the maintainer)
+
+Wherever a book is suggested the person can say they have read it and what they thought, in one press, with Undo. The book
+goes on the shelf as read and the next suggestions lean on it at once. The other suggestions on the screen hold still.
+
+"Would read again" is a separate mark on the entry (`again: true`), not a rating. Books with it have their own strip on the
+home screen and their own filter in My books, and one may turn up in This or that. Other ways offer only new books. In
+This or that, "I'd read it again" is a pick and can win; the other answers teach the game and swap the book for a new
+one without using up the round.
