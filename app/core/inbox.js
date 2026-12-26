@@ -11,6 +11,9 @@
 //   seen.ok        true when this file is one this page understands
 //   seen.error     one plain sentence when it is not (wrong schema, no name)
 //   seen.id        the inbox's own name, which storage remembers once it is applied
+//   seen.which     the shelf it was written for, 'own' or 'practice', or '' when it does not say
+//   seen.picks     what the helper would read next, with its words; seen.notes the same for books it was asked about.
+//                  Neither is checked here: core/finder.js does that against the list
 //   seen.accepted  whole shelf entries: key, state, rating, updated, title, author, ...
 //   seen.refused   the names of the records that were left out
 //   seen.reasons   one plain sentence for each of those, naming it
@@ -134,6 +137,9 @@
       ok: true,
       id: id,
       source: typeof doc.source === 'string' ? doc.source : '',
+      which: doc.which === 'own' || doc.which === 'practice' ? doc.which : '',
+      picks: Array.isArray(doc.picks) ? doc.picks : [],
+      notes: Array.isArray(doc.notes) ? doc.notes : [],
       accepted: seen.accepted,
       refused: seen.refused,
       reasons: seen.reasons
@@ -148,6 +154,7 @@
   addStrings({
     inboxMissing: 'There is no note from your helper, so nothing was brought in.',
     inboxWrongSchema: 'That note was saved by a different version of the app, so nothing was brought in.',
+    inboxOtherShelf: 'Your helper wrote this for your other shelf, so nothing was brought in. Switch shelves and reload to use it.',
     inboxNoId: 'That note has no name, so nothing was brought in.',
     inboxNotList: 'That note has no list of books, so nothing was brought in.',
     inboxChangeN: 'change {n}',

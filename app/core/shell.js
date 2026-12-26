@@ -4273,6 +4273,7 @@
     if (!isObj(held) || !Array.isArray(held.entries)) return;
     var saved = false;
     try { saved = state.store.replace(held.entries) === true; } catch (e) { saved = false; }
+    if (held.notes) held.notes();
     state.inboxUndo = null;
     state.inboxReport = null;
     state.message = saved ? t('inboxUndone') : t('inboxUndone') + ' ' + t('inboxNotSaved');
@@ -4297,7 +4298,7 @@
 
     var said = report.count
       ? countLine(report.count, 'inboxNoteOne', 'inboxNote', { n: report.count })
-      : t('inboxNothing');
+      : report.picked ? pickedLine(report) : t('inboxNothing');
     box.appendChild(p(said, 'nb-text', { role: 'status', 'data-test': 'inbox-said' }));
 
     if (report.kept) {
@@ -4314,6 +4315,11 @@
       box.appendChild(p(t('inboxNotSaved'), 'nb-message nb-message-warn', { 'data-test': 'inbox-not-saved' }));
     }
     return box;
+  }
+
+  function pickedLine(report) {
+    if (report.picks) return countLine(report.picked, 'inboxPickedOne', 'inboxPicked', { n: report.picked });
+    return countLine(report.picked, 'inboxNotedOne', 'inboxNoted', { n: report.picked });
   }
 
   // Reading the file and applying it, once. Returns the report, or null when there is no file
@@ -4339,6 +4345,12 @@
 
     var which = 'practice';
     try { which = state.store.which(); } catch (e) { which = 'practice'; }
+    // Written after reading one shelf, so it is never put on the other. Not marked as read: it waits.
+    if (seen.which && seen.which !== which) {
+      state.inboxReport = { id: seen.id, error: t('inboxOtherShelf'), which: '' };
+      state.inboxUndo = null;
+      return state.inboxReport;
+    }
     var previous = [];
     try { previous = state.store.shelf(); } catch (e) { previous = []; }
 
@@ -4353,17 +4365,25 @@
       counts.kept += one.kept || 0;
     }
 
+    // The helper's words about books go in after its changes, so a pick may be explained by a book it just added.
+    var words = seen.picks.length ? seen.picks : seen.notes;
+    var took = { kept: [], dropped: [], undo: null };
+    if (words.length && screens) {
+      try { took = screens.take(lent, words, seen.picks.length > 0); } catch (e) { /* the shelf's part still stands */ }
+      seen.reasons = seen.reasons.concat(took.dropped);
+    }
+
     // Nothing usable: the note is read again next time, so a record dated a day early is read
     // tomorrow and a bad file can be fixed without clearing a marker by hand. A note with no
     // records at all has nothing to say, so it says nothing.
-    if (!seen.accepted.length) {
+    if (!seen.accepted.length && !took.kept.length) {
       if (!seen.reasons.length) return null;
-      state.inboxReport = { error: '', count: 0, kept: 0, reasons: seen.reasons, which: which, saved: saved };
+      state.inboxReport = { id: seen.id, error: '', count: 0, kept: 0, reasons: seen.reasons, which: which, saved: saved };
       state.inboxUndo = null;
       return state.inboxReport;
     }
 
-    if (counts.added + counts.changed + counts.kept > 0) {
+    if (counts.added + counts.changed + counts.kept + took.kept.length > 0) {
       try { if (state.store.inboxMark(seen.id) !== true) saved = false; } catch (e) { saved = false; }
     } else {
       saved = false;
@@ -4373,11 +4393,20 @@
       id: seen.id,
       count: seen.accepted.length,
       kept: counts.kept,
+      picked: took.kept.length,
+      picks: seen.picks.length > 0,
       reasons: seen.reasons,
       which: which,
       saved: saved
     };
-    state.inboxUndo = { which: which, entries: previous };
+    state.inboxUndo = { which: which, entries: previous, notes: took.undo };
+    // Picks and words are what the person asked for, so the page opens on them and says so, with the same Undo.
+    if (took.kept.length) {
+      try { window.location.hash = '#' + (seen.picks.length ? 'pick' : 'book/' + encodeURIComponent(took.kept[0])); } catch (e) { /* the note is on My books */ }
+      state.route = routeName() + '/' + routeArg();   // the note belongs to that screen, so arriving does not clear it
+      state.message = pickedLine(state.inboxReport) + (took.dropped.length ? ' ' + t('fDropped', { what: took.dropped.join(' ') }) : '');
+      state.messageAction = { message: state.message, label: t('undoButton'), test: 'message-undo', run: function () { undoInbox(); } };
+    }
     return state.inboxReport;
   }
 
@@ -4479,6 +4508,11 @@
       if (!state.store || !Nextbook.shell.ready) return null;
       var copy = JSON.parse(state.store.exportShelf());
       copy.which = state.store.which();
+      if (screens) copy.finder = screens.share(lent);
+      // What became of the helper's last note, so it can tell the person what the page took and what it left out.
+      copy.applied = state.store.inboxApplied();
+      var r = state.inboxReport;
+      copy.helper = r && r.id ? { id: r.id, error: r.error || '', count: r.count || 0, kept: r.kept || 0, picked: r.picked || 0, reasons: r.reasons || [] } : null;
       return copy;
     },
     ready: false,
@@ -4678,6 +4712,10 @@
     inboxNoteOne: 'Brought in 1 change from your helper.',
     inboxKept: '{n} of them were newer on your shelf, so they were left as they are.',
     inboxKeptOne: '1 of them was newer on your shelf, so it was left as it is.',
+    inboxPicked: 'Your AI picked {n} books.',
+    inboxPickedOne: 'Your AI picked 1 book.',
+    inboxNoted: 'Your AI wrote about {n} books.',
+    inboxNotedOne: 'Your AI\u2019s note is on the page.',
     inboxNothing: 'Your helper sent changes, but none of them could be used.',
     inboxUndo: 'Undo these changes',
     inboxUndone: 'The shelf is back as it was before your helper changed it.',

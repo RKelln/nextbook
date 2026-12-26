@@ -1014,23 +1014,56 @@
     return sec;
   }
 
+  // An AI's notes, already checked, into the record. As picks, they also become the set at the top of Pick for me.
+  function keepNotes(kept, asPicks) {
+    keep(function (x) {
+      kept.forEach(function (n) {
+        var old = isObj(x.notes[n.id]) ? x.notes[n.id] : {};
+        x.notes[n.id] = { from: n.from, why: n.why || old.why || '', like: n.like || old.like || '', skip: n.skip || old.skip || '',
+          heavy: n.heavy.length ? n.heavy : list(old.heavy), spoil: n.spoil || old.spoil || '' };
+      });
+      if (asPicks) {
+        x.picks = kept.map(function (n) { return n.id; });
+        x.passed = x.passed.filter(function (i) { return x.picks.indexOf(i) === -1; });
+      }
+    });
+  }
+
+  // ---- The person's own agent, beside the app (D59) ----------------------------------------------
+  // tools/serve.py --mirror copies `share` to a file the agent reads, and the agent's answer comes back through
+  // core/inbox.js to `take`. The page does the choosing arithmetic and the checking, so an agent has the same short
+  // list, the same question and the same rules as a chat the person pastes into.
+  var shared = { key: '', value: null };
+  function share(lent) {
+    ui = lent;
+    var all = entries(), rec = record();
+    // Asked once a second, so the work is done again only when the shelf or the record has changed.
+    var key = ui.store().which() + JSON.stringify([rec, all.map(function (e) { return [e.key, e.state, e.rating, e.again]; })]);
+    if (shared.key !== key) {
+      var books = shortlist(all), ask = function (spoil) { return Nextbook.friend.prompt({ shelf: all, books: books, spoil: spoil }).text; };
+      shared = { key: key, value: { ask: ask(false), askSpoil: ask(true), picks: rec.picks, passed: rec.passed, notes: rec.notes } };
+    }
+    return shared.value;
+  }
+  // Any book in the list may be named, not only the short list: an agent can search the list for what was asked.
+  function take(lent, notes, asPicks) {
+    ui = lent;
+    var key = KEY + ui.store().which(), before = JSON.stringify(record());
+    var r = Nextbook.friend.read(JSON.stringify(list(notes)), { books: ui.pool().works, shelf: entries() });
+    if (r.kept.length) keepNotes(r.kept, asPicks);
+    return { kept: r.kept.map(function (n) { return n.id; }), dropped: r.dropped, undo: function () {
+      mem[key] = JSON.parse(before);
+      try { window.localStorage.setItem(key, before); } catch (e) { /* this visit only */ }
+    } };
+  }
+
   function readAnswer(text, one, books) {
     var a = visit.ask, rec = record();
     var ids = rec.asked && !one && !rec.asked.one ? list(rec.asked.ids) : [];
     var offered = ids.length ? ids.map(byId).filter(Boolean) : books;
     var r = Nextbook.friend.read(text, { books: offered, shelf: entries() });
     if (!r.kept.length) { a.answer = text; a.error = r.reason; ui.render(); return; }
-    keep(function (x) {
-      r.kept.forEach(function (n) {
-        var old = isObj(x.notes[n.id]) ? x.notes[n.id] : {};
-        x.notes[n.id] = { from: n.from, why: n.why, like: n.like || old.like || '', skip: n.skip || old.skip || '',
-          heavy: n.heavy.length ? n.heavy : list(old.heavy), spoil: n.spoil || old.spoil || '' };
-      });
-      if (!one) {
-        x.picks = r.kept.map(function (n) { return n.id; });
-        x.passed = x.passed.filter(function (i) { return x.picks.indexOf(i) === -1; });
-      }
-    });
+    keepNotes(r.kept, !one);
     visit.ask = blank().ask;
     visit.blind = null; visit.open = false; visit.turn = 0;
     ui.go(one ? 'book/' + encodeURIComponent(one.id) : 'pick');
@@ -1060,7 +1093,7 @@
     return homeView();
   }
 
-  Nextbook.screens = { routes: ROUTES, first: 'home', draw: draw,
+  Nextbook.screens = { routes: ROUTES, first: 'home', draw: draw, share: share, take: take,
     // Which tab a screen belongs to: a book opened from My books is still in My books.
     tab: function (route) { return (route === 'book' || route === 'start') && here === 'shelf' ? 'shelf' : 'home'; },
     // My books. `list` draws the shell's own rows, for the person who wants the list.

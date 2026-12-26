@@ -29,7 +29,7 @@ HINTS = {
     "distance-map": "<a nearby intersection or corner>",
     "find-books": "<the words to search for>",
     "new-mode": "<mode id or the brief's name>",
-    "use-nextbook": "<what to read or change>",
+    "use-nextbook": "<what they are after, or what they read>",
 }
 
 

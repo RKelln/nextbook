@@ -80,7 +80,8 @@ adapters/bibliocommons/ the only code that knows the library's platform (BiblioC
                         file in libraries/ (tpl.json: subdomain, name, timezone, slice queries)
 adapters/pack/          a reading pack (books, genres, mood, pace, a note) and the converter that makes the data
 tools/                  build.py, distance-map.py (a person's travel times), serve.py, check-mode.js + check.sh (a mode's checks), gen_data.py, find.py,
-                        packets.py (a paste packet per brief), inbox.py (hand the page one change),
+                        packets.py (a paste packet per brief), agent.py (the person's own agent: read taste, search, hand back picks, mark books),
+                        inbox.py (the one writer of the page's inbox), read-shelf.py,
                         screens.py (screenshots of every screen, for design work; dev only)
 .agents/skills/         the one source of the agent skills: check, distance-map, find-books, new-mode, use-nextbook.
                         Edit them here, then run `python3 tools/sync-skills.py`; it rewrites .claude/skills/ (copies) and
@@ -117,8 +118,9 @@ python3 tools/build.py --demo            # dist/demo.html, with the reference mo
 python3 tools/build.py --starter         # dist/starter/, the folder a workshop hands out
 python3 tools/packets.py                 # dist/packets/, one self-contained text per mode brief
 python3 tools/serve.py --mirror                         # opt-in agent read connection; disclose first
-python3 tools/read-shelf.py --find "Piranesi"             # read selected entries from the active shelf
-python3 tools/inbox.py --add "Piranesi" --state read      # one change, handed to the page
+python3 tools/agent.py ask                             # what an agent reads to choose their next book; `pick FILE` hands it back
+python3 tools/agent.py mark "Piranesi" --rating loved   # one change; the page confirms it and can undo it
+python3 tools/read-shelf.py --find "Piranesi"             # whole entries, as JSON, for a script
 python3 adapters/pack/pack_to_slice.py   # rebuild the data from data/pack/books.json
 uv run tools/screens.py                  # every screen, every size, light and dark: screens/index.html
 uv run tools/screens.py --only shelf --sizes phone --viewport   # one shot, quickly

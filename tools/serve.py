@@ -263,12 +263,13 @@ RELOAD_JS = r"""(function () {
     if (waiting) return;
     waiting = true;
     if (typing()) { bar(); return; }               // someone is mid-sentence: their call, not ours
-    try { sessionStorage.setItem('nextbook-dev-y', String(window.scrollY || 0)); } catch (e) {}
+    try { sessionStorage.setItem('nextbook-dev-y', String(window.scrollY || 0)); sessionStorage.setItem('nextbook-dev-at', window.location.hash); history.scrollRestoration = 'manual'; } catch (e) {}
     window.location.reload();
   }
   function restore() {
     var y = 0;
-    try { y = Number(sessionStorage.getItem('nextbook-dev-y') || 0); } catch (e) {}
+    // An agent's picks open their own screen, which starts at its top.
+    try { if (sessionStorage.getItem('nextbook-dev-at') === window.location.hash) y = Number(sessionStorage.getItem('nextbook-dev-y') || 0); } catch (e) {}
     if (y > 0 && !typing()) window.scrollTo(0, y);
   }
   function show(route) {
@@ -326,8 +327,15 @@ def mirror_text(body):
             or any(not isinstance(e, dict) for e in data["entries"])):
         return None
     # A fixed envelope: never persist unrelated browser settings or request fields.
-    return json.dumps({"schema": data["schema"], "which": data["which"],
-                       "entries": data["entries"]}, ensure_ascii=False, indent=2) + "\n"
+    out = {"schema": data["schema"], "which": data["which"], "entries": data["entries"]}
+    # What the matchmakers would ask, and what became of the agent's last note (D59). tools/agent.py reads these.
+    if isinstance(data.get("finder"), dict):
+        out["finder"] = {k: data["finder"][k] for k in ("ask", "askSpoil", "picks", "passed", "notes") if k in data["finder"]}
+    if isinstance(data.get("applied"), list):
+        out["applied"] = [i for i in data["applied"] if isinstance(i, str)]
+    if isinstance(data.get("helper"), dict):
+        out["helper"] = {k: data["helper"][k] for k in ("id", "error", "count", "kept", "picked", "reasons") if k in data["helper"]}
+    return json.dumps(out, ensure_ascii=False, indent=2) + "\n"
 
 
 def write_mirror(root, text):
@@ -359,7 +367,7 @@ MIRROR_JS = r"""(function () {
   }
   window.addEventListener('load', function () {
     var note = document.createElement('p');
-    note.textContent = 'AI sharing is on. Your active shelf is copied to a local file for your agent to read.';
+    note.textContent = 'AI sharing is on. The shelf you are using, and what the app would suggest from it, are copied to a file on this computer for your agent to read.';
     note.setAttribute('role', 'status');
     document.body.insertBefore(note, document.body.firstChild);
     tick();

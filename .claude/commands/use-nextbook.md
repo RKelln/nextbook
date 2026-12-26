@@ -1,6 +1,6 @@
 ---
-description: Read or update a person's Nextbook shelf through the local mirror and inbox. Use for requests about their books, ratings, or reading status, not for developing app features.
-argument-hint: <what to read or change>
+description: Find a person their next book with the open Nextbook app, or read and update their shelf. Use when they ask what to read next, ask about a book, or tell you what they read and thought. Not for developing app features.
+argument-hint: <what they are after, or what they read>
 ---
 
 Follow the `use-nextbook` skill (`.agents/skills/use-nextbook/SKILL.md`) for this request: $ARGUMENTS

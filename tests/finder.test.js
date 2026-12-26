@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const { root } = require('./_load.js');
 const { createDocument, byTest, withPrefix } = require('./fakedom.js');
 
-const CORE = ['base', 'slice', 'score', 'reason', 'links', 'contract', 'seam', 'friend', 'match', 'store', 'net', 'finder'];
+const CORE = ['base', 'slice', 'score', 'reason', 'links', 'contract', 'seam', 'friend', 'match', 'store', 'net', 'inbox', 'finder'];
 const source = {};
 const code = (rel) => (source[rel] = source[rel] || new vm.Script(fs.readFileSync(path.join(root, rel), 'utf8'), { filename: rel }));
 
@@ -30,6 +30,7 @@ function open(opts) {
   CORE.forEach((n) => code('app/core/' + n + '.js').runInContext(ctx));
   ['slice', 'tags', 'practice', 'starter', 'services'].forEach((n) => code('app/data/' + n + '.js').runInContext(ctx));
   if (o.workshop) window.Nextbook.data.put('workshop', { workshop: true });
+  if (o.inbox) window.Nextbook.data.put('inbox', o.inbox);
   code('app/core/shell.js').runInContext(ctx);
   const T = (name) => { const el = byTest(doc, name); assert.ok(el, 'nothing on the page is called ' + name); return el; };
   const type = (name, value) => { const el = T(name); el.value = value; el.dispatch('input', { target: el, preventDefault() {} }); };
@@ -358,4 +359,44 @@ test('F23: a shelf worth keeping is asked about once, quietly, and not again aft
   assert.ok(!page.has('mine-keep'));
   assert.ok(!at(12, { 'nextbook1:saved-copy': new Date().toISOString().slice(0, 10) }).has('mine-keep'));
   assert.ok(at(12, { 'nextbook1:saved-copy': '2020-01-01' }).has('mine-keep'));
+});
+
+test('F24: an agent gets the question the page would ask, and its picks open with a reason, a note of what was left out, and one Undo', () => {
+  const shelf = JSON.stringify({ schema: 'nextbook/shelf-1', entries: [{ key: 'w:pack:station-eleven', id: 'station-eleven', groupKey: 'pack:station-eleven', title: 'Station Eleven', author: 'Emily St. John Mandel', state: 'read', rating: 'loved', updated: '2026-01-01T00:00:00Z' }] });
+  const storage = memory({ 'nextbook-which-v1': '"own"', 'nextbook-own-v1': shelf });
+  const say = (id) => ({ id, from: 'Station Eleven', why: 'Both wander.', like: 'Calm.', skip: '', heavy: [] });
+  const inbox = { schema: 'nextbook/inbox-1', id: 'n1', which: 'own', records: [], picks: [say('piranesi'), say('s-educated'), say('made-up')] };
+  const first = open({ storage });
+  first.nb.shell.ready = true;
+  const sent = first.nb.shell.shelfSnapshot();
+  assert.match(sent.finder.ask, /Station Eleven by Emily St\. John Mandel: loved/);
+  assert.ok(!/"spoil"/.test(sent.finder.ask) && /"spoil"/.test(sent.finder.askSpoil));
+  assert.strictEqual(first.nb.shell.shelfSnapshot().finder, sent.finder, 'not worked out again when nothing changed');
+
+  const page = open({ storage, inbox, hash: '#home' });
+  assert.strictEqual(page.window.location.hash, '#pick');
+  assert.match(page.T('pick-ai').textContent, /Both wander/);
+  assert.match(page.text(), /Your AI picked 2 books\. Left out: made-up/);
+  page.nb.shell.ready = true;
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(page.nb.shell.shelfSnapshot().helper)), { id: 'n1', error: '', count: 0, kept: 0, picked: 2, reasons: ['made-up is not one of the books offered.'] });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(page.nb.shell.shelfSnapshot().applied)), ['n1']);
+  page.T('message-undo').click();
+  assert.ok(!page.has('pick-ai'));
+  assert.strictEqual(open({ storage, inbox, hash: '#home' }).window.location.hash, '#home', 'read once');
+});
+
+test('F25: a note written for one shelf is never put on the other, and waits', () => {
+  const storage = memory({ 'nextbook-which-v1': '"practice"' });
+  const inbox = { schema: 'nextbook/inbox-1', id: 'n2', which: 'own', records: [{ key: 't:x|y', title: 'X', author: 'Y', state: 'read', updated: '2026-01-01T00:00:00Z' }] };
+  const page = open({ storage, inbox, hash: '#shelf' });
+  assert.match(page.T('inbox-said').textContent, /for your other shelf/);
+  assert.ok(!storage.map.has('nextbook-inbox-applied-v1'));
+});
+
+test('F26: words about a book they asked about open that book and leave the picks alone', () => {
+  const storage = memory({ 'nextbook-which-v1': '"practice"', 'nextbook-finder-v1:practice': JSON.stringify({ notes: {}, picks: ['s-educated'], passed: [] }) });
+  const page = open({ storage, hash: '#home', inbox: { schema: 'nextbook/inbox-1', id: 'n3', which: 'practice', records: [], notes: [{ id: 'piranesi', like: 'A calm maze.', spoil: 'He gets out.' }] } });
+  assert.strictEqual(page.window.location.hash, '#book/piranesi');
+  assert.match(page.T('book-note').textContent, /A calm maze/);
+  assert.deepStrictEqual(JSON.parse(storage.map.get('nextbook-finder-v1:practice')).picks, ['s-educated']);
 });

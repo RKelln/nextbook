@@ -1,5 +1,18 @@
 # TODO
 
+## WebMCP: let an AI in the browser use the hosted page
+
+Waiting for the final API, expected in January 2027. Do not build against the trial.
+
+- Offer the four things `tools/agent.py` does as page tools: read taste (`ask`), search, pick or note, and mark. The page
+  half exists: `Nextbook.screens.share` and `Nextbook.screens.take`. `search` and `mark` are in Python and need a page version.
+- Off until the person turns on "Let my AI use this page". Say that their AI company sees what it reads. Never in a
+  workshop copy or on `file://`.
+- Same checks and the same Undo as the local route. Copy and paste stays for everyone else.
+- Before starting: read the current spec and Chrome's docs (the entry point moved from `navigator.modelContext` to
+  `document.modelContext` during the trial), and check which AIs can use it. It changes rules 1 and 7 in `AGENTS.md`, so
+  it needs a decision in `docs/DECISIONS.md`.
+
 ## Harness-agnostic
 
 Done (2026-11-19):

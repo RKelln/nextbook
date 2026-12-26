@@ -83,7 +83,7 @@ nothing at all about a pick, or reaches for the network, a clock or the DOM.
 | `app/` | the app. `core/` is the foundation (shelf, data, scoring, reasons, links, contract, model seam, shell); `modes/` is where one file per mode goes |
 | `data/` | the data: `slice.json` (works), `tags.json` (facets and a note in our own words), `practice.json`, `events.json`, and their schemas |
 | `adapters/` | the only code that knows the library's platform, plus the pack converter. Which library is one file, `adapters/bibliocommons/libraries/` |
-| `tools/` | `build.py` (one file, demo, starter), `serve.py`, `find.py`, `check-mode.js` + `check.sh`, `gen_data.py`, `packets.py`, `inbox.py`, `read-shelf.py` |
+| `tools/` | `build.py` (one file, demo, starter), `serve.py`, `find.py`, `check-mode.js` + `check.sh`, `gen_data.py`, `packets.py`, `agent.py`, `inbox.py`, `read-shelf.py` |
 | `tests/` | Node tests for the core and the screens, Python tests for the adapters and the tools, fixtures, and `DATA-TEST.md` (the `data-test` names) |
 | `reference/modes/` | three finished modes with their checks, for a projector or a reading |
 | `docs/` | design, architecture, data, contract, decisions, the build plan, the mode briefs |
@@ -166,12 +166,13 @@ For an agent to read the active shelf without manual exports, use `python3 tools
 and open its printed address. Add `--workshop` for practice data. The `use-nextbook` skill (`/use-nextbook` in Claude Code;
 [source](.agents/skills/use-nextbook/SKILL.md)) includes the notice that both reading and writing
 expose titles and related details to the AI. The local file itself is not sent to an AI service.
-Use `python3 tools/read-shelf.py --find 'Piranesi'` to read selected entries; writes use `tools/inbox.py`.
+Then ask it for your next book. It uses `python3 tools/agent.py`: `ask` for your taste and a short list, `search` for more,
+`pick` to put its choices and reasons on the page, and `mark` for what you tell it you have read. The page checks every
+pick against the books it has, says what it left out, and offers Undo.
 The mirror is off by default, copies only the active shelf, and stays out of builds. Stopping the
 server stops updates but leaves the last `nextbook-live.json` snapshot on disk.
 
 Keep one app tab open while sharing: multiple tabs can replace the snapshot with different active shelves.
 Use the same local address and port each time; browser storage at `file://` or another port is separate.
 Stop the mirror server to stop sharing, then delete `nextbook-live.json` if you want to remove the local copy.
-The snapshot can be stale after the tab closes. Writing uses whole shelf entries, so an agent should read the
-current entry before changing just one field. The app offers Undo after applying inbox changes.
+The snapshot can be stale after the tab closes. This works with the copy on your computer. With the website, use Ask your AI, which is copy and paste.

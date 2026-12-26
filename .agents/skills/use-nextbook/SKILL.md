@@ -1,6 +1,6 @@
 ---
 name: use-nextbook
-description: Read or update a person's Nextbook shelf through the local mirror and inbox. Use for requests about their books, ratings, or reading status, not for developing app features.
+description: Find a person their next book with the open Nextbook app, or read and update their shelf. Use when they ask what to read next, ask about a book, or tell you what they read and thought. Not for developing app features.
 ---
 
 Before the first shelf read or write in a session, say:
@@ -9,23 +9,37 @@ Before the first shelf read or write in a session, say:
 
 If the person has already requested this work, give the warning and proceed within that request. Do not repeat the warning for every operation. Do not enable sharing just to build or test app features. Use practice data for workshops.
 
-The app has two lists. The **shelf** is the books the person knows. **The pile** is the books Nextbook can suggest from; it does not search the library when asked. Books added by `find-books` go in the pile, not on the shelf, and the Pile screen shows them.
+The app does the arithmetic and the checking. You are the friend who has read the books: you choose from what it offers and
+say why, in the page, where they can save a book, pass on it or undo what you did.
 
-## Read
+## Connect
 
 - **Reuse the running app first.** Before starting anything, check whether the app is already being served (the person's project may have a launcher for it, or the address may answer). Use that server and the browser tab already open on it. Never start a second server or open a second tab: a second copy is a separate, empty shelf and confuses people. Sharing is fixed when a server starts, so turning it on may need that one server restarted. Say so in one line first (the app restarts for a moment, and the open tab reloads itself once), restart on the same address and port, and do not start a new server beside it.
-- Start `python3 tools/serve.py --mirror` only if nothing is serving the app, and only for an authorized shelf task. Add `--workshop` for practice-only use. Use the printed `127.0.0.1` address. If a server is already running without the flag, explain that it needs restarting with the flag; preserve its port and workshop settings.
-- The open page copies only the active shelf to `nextbook-live.json`, about once a second after changes. No manual export is needed. Keep one app tab open for this workflow: multiple tabs can overwrite the mirror with their active shelves.
-- Use `python3 tools/read-shelf.py --find 'Piranesi'`, `--key KEY`, or `--state want`. The default limit is 20; request more only when needed. Check `which` (practice or own). The file is a snapshot, not proof a browser is still connected.
-- A shelf at `file://` or another port is separate browser storage. Open the person's existing served address; do not claim a fresh empty shelf is their old one. Moving between addresses still needs export/import.
+- Start `python3 tools/serve.py --mirror` only if nothing is serving the app, and only for an authorized shelf task. Add `--workshop` for practice-only use. Open the printed `127.0.0.1` address, in one tab. If a server is already running without the flag, explain that it needs restarting with the flag; preserve its port and workshop settings.
+- `python3 tools/agent.py shelf` shows whether you are connected, which shelf is open (their own, or the made-up practice one) and what is on it. It is a snapshot, not proof that the tab is still open.
+- A shelf at `file://`, on the website or on another port is separate browser storage. Open the person's existing served address; do not claim a fresh empty shelf is their old one. Moving a shelf needs "Save a copy" in one place and "Bring books in" in the other.
 
-## Write
+## Find them a book
 
-- Use `python3 tools/inbox.py --add 'Piranesi' --author 'Susanna Clarke' --state read --rating loved`, or `--file records.json` for complete entries. No shelf export is required.
-- Inbox records replace whole entries. For a partial update, read the existing entry first and preserve fields the person did not ask to change. If reading is unwanted, explain that you cannot safely preserve unknown fields.
-- The inbox applies to the active shelf on reload; confirm the intended shelf before writing. A live-reload server refreshes automatically; otherwise reload. Read the refreshed mirror to verify, and mention the app's “Undo these changes” control.
-- Do not edit generated `app/data/inbox.js` by hand. Never invent catalogue identifiers or links.
+1. `python3 tools/agent.py ask` prints their taste, a short list and how to write a note. Follow it. If they said what they are after ("something short and funny"), weigh that first.
+2. When the short list lacks what they asked for, look further: `python3 tools/agent.py search funny space --max-pages 300`. Every word must match, so use few. Add `--for teen` or `--for child` for younger readers. Still nothing? The `find-books` skill asks the library.
+3. Save your picks to a temporary file outside the project and run `python3 tools/agent.py pick FILE`. The page opens on them.
+4. It prints what the page took and left out. Tell the person in a sentence or two what you picked and that it is on their screen. Do not paste the JSON, or repeat every note.
+
+Pick only ids those commands printed, and only books you know. Do not wait to be told everything: with three books on the shelf, pick, then ask what was off and pick again. New picks replace your last ones.
+
+**About one book:** find its id with `search`, write one object in the same shape, and use `python3 tools/agent.py note FILE`. It leaves the picks alone. **Spoilers** only when they ask for the whole story: `ask --spoil` shows the extra field. Never put a spoiler in your reply or in another field without being asked.
+
+## Mark what they tell you
+
+- `python3 tools/agent.py mark "Piranesi" --rating loved`. A rating means they read it. Others: `--state want|hold|reading|read|stopped`, `--rating loved|liked|ok|not-for-me`, `--again` (they would read it again), `--author` when two books share a name.
+- Several at once: `mark --file books.json`, a list of `{"title", "author", "state", "rating", "again"}`.
+- Everything else on the entry is kept. Mark only what they said: never guess a rating.
+- "The page has not read it yet" means the tab is closed or they are typing. Tell them; do not write it again.
+- If the page says the note is for the other shelf, ask them to switch shelves and reload.
+
+The page shows one Undo for each change. Do not edit `app/data/inbox.js` by hand, and never invent an id or a link.
 
 ## Finish
 
-The mirror is off by default. Stop the mirror server to stop updates. The last snapshot remains on disk; tell the person this and remove it if they ask. Never commit or package `nextbook-live.json` or inbox data. Ordinary offline use and the copy/paste AI box do not enable the mirror.
+The mirror is off by default. Stop the mirror server to stop updates. The last snapshot remains on disk in `nextbook-live.json`; tell the person this and remove it if they ask. Never commit or package that file or inbox data. Ordinary offline use and the copy/paste AI box do not enable the mirror.

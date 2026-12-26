@@ -91,20 +91,30 @@ def norm_text(text) -> str:
 SLICE_PATH = REPO_ROOT / "data" / "slice.json"
 
 
-def works_by_title(slice_path=None) -> dict:
-    """The slice's works, grouped by the way their titles are spelled. Read-only, local."""
-    path = Path(slice_path or SLICE_PATH)
+STARTER_PATH = REPO_ROOT / "data" / "starter.json"
+
+
+def list_works(path) -> list:
+    """The works in one data file, or none when it is not there. Read-only, local."""
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
+        return []
+    return [work for work in payload.get("works") or [] if isinstance(work, dict)]
+
+
+def works_by_title(slice_path=None) -> dict:
+    """Every work this copy carries, grouped by the way its title is spelled. As on the page, a book in the slice
+    comes first and its twin in the big starting list is folded into it."""
     index = {}
-    for work in payload.get("works") or []:
-        if not isinstance(work, dict):
-            continue
-        name = norm_text(work.get("title"))
-        if name:
-            index.setdefault(name, []).append(work)
+    for path in [slice_path or SLICE_PATH] + ([] if slice_path else [STARTER_PATH]):
+        fresh = {}
+        for work in list_works(path):
+            name = norm_text(work.get("title"))
+            if name and not match_work(work.get("title"), work.get("author"), index):
+                fresh.setdefault(name, []).append(work)
+        for name, works in fresh.items():
+            index.setdefault(name, []).extend(works)
     return index
 
 
@@ -196,7 +206,10 @@ def build(records, now: "str | None" = None, slice_path=None) -> dict:
 
 def write_inbox(records, out_dir=None, now: "str | None" = None, slice_path=None):
     """Write `app/data/inbox.js`; returns (path, the document written)."""
-    doc = build(records, now=now, slice_path=slice_path)
+    return write_doc(build(records, now=now, slice_path=slice_path), out_dir)
+
+
+def write_doc(doc, out_dir=None):
     target = Path(out_dir or OUT_DIR) / (NAME + ".js")
     target.parent.mkdir(parents=True, exist_ok=True)
     text = gen_data.js_text(NAME, doc)

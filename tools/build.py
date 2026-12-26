@@ -608,10 +608,10 @@ Ask your agent to follow the `use-nextbook` skill (`/use-nextbook` in Claude Cod
 agent warns that the book titles and details it handles become part of the AI conversation.
 
     python3 tools/serve.py --workshop --mirror
-    python3 tools/read-shelf.py --find "Piranesi"
+    python3 tools/agent.py shelf Piranesi
 
 Open the printed address and keep one app tab open. The active practice shelf is copied to
-`nextbook-live.json`; no export is needed. The agent writes changes with `tools/inbox.py`, and the
+`nextbook-live.json`; no export is needed. The agent writes changes with `tools/agent.py`, and the
 app applies them on reload with Undo. Sharing is off by default and the one-file app has no mirror.
 A different port or a file opened directly has separate browser storage.
 
@@ -634,6 +634,7 @@ STARTER_FILES = (
     "tools/coverage.py",
     "tools/gen_data.py",
     "tools/find.py",
+    "tools/agent.py",
     "tools/inbox.py",
     "tools/read-shelf.py",
     "adapters/__init__.py",

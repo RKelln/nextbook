@@ -512,3 +512,9 @@ copy of the active store, including unsaved in-memory changes. The helper sends 
 token-protected localhost route; the server writes `nextbook-live.json` outside `app/`. Normal
 serving and offline builds inject nothing. Agent reads and inbox writes follow the disclosure in
 the `use-nextbook` skill. This is an explicit exception to browser-only shelf storage.
+
+The snapshot also carries what an agent needs to choose (D59): `finder` (the friend question over the current short list,
+with and without spoilers, plus the notes, picks and passed books, from `Nextbook.screens.share`), `applied` (the inbox
+ids already read) and `helper` (what became of the last note). An inbox may carry `which`, `picks` and `notes` beside
+`records`; `Nextbook.screens.take` checks them with `friend.read` against the whole list. `tools/agent.py` is the
+command over all of it: it waits for its own note's id in `helper`, so an agent reports what the page did.

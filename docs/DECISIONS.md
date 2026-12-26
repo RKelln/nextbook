@@ -688,3 +688,16 @@ a quiet link at the foot of the page, never a pop-up. On an iPhone it says how, 
 
 A browser can lose what it keeps, and Safari may clear a site that is not used for a week. So from ten books on, My books
 has one line offering to save a copy, gone once it is done, back after 90 days.
+
+## D59. The person's own agent chooses books through the page (2026-12-25, the maintainer)
+
+An agent beside the app could read the shelf and change it, but not do the thing the app is for. `tools/agent.py` gives it
+five verbs over D44's two files: `shelf`, `ask`, `search`, `pick` (or `note`) and `mark`. The page still works out the short
+list, writes the question and checks the answer, so an agent, a pasted chat and any later route follow the same rules.
+
+An agent may pick any book in the list, not only the short list, because it can search for what the person just asked for.
+A book that is not in the list is dropped and named. Picks open on the page with an Undo. A note says which shelf it was
+written for and is never applied to the other. `mark` changes only what was said and keeps the rest of the entry.
+
+Still no MCP server (D36): two files do it with nothing to set up. For the hosted page, WebMCP is the likely route, because
+the tools live in the page and the shelf stays in the browser. It waits for the final API (`TODO.md`).
