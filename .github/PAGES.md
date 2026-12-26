@@ -17,7 +17,8 @@ Then, once after the first successful run:
 
 - Tick **Enforce HTTPS** (it appears only after GitHub has issued the certificate, which can take a
   few minutes after the DNS record is right).
-- Open the site on a laptop and on a phone. A phone is the check that matters: the file is one page.
+- Open the site on a laptop and on a phone. A phone is the check that matters: try "Put Nextbook on this device" at
+  the foot of the page, then open it with no connection.
 
 ## 2. The DNS record
 
@@ -50,8 +51,9 @@ so the checkout never carries an older file to publish, and `_site/` holds exact
 `CNAME`.
 
 No step fetches the catalogue, calls the events service, holds a secret, or needs a private checkout (the tests use a
-fake `fetch`). The published page itself may ask the library's events host for the latest list, but only after a person
-presses the button on the events screen; the page's Content-Security-Policy allows that host and no other.
+fake `fetch`). The published page itself asks Open Library for covers and for titles a person looks up, and
+the library's events host for the latest list after a button press; the page's Content-Security-Policy allows those hosts
+and no others.
 
 The pack the data is built from ships in
 `data/pack/`, so the Python tests run as they are.

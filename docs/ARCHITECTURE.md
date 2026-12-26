@@ -1,28 +1,31 @@
 # Architecture
 
 Thin on purpose. The app decides and routes; the library owns the record. Rewritten 2026-11-03 from the first draft:
-same thesis, now with the shapes pinned down so a task can be built without making a design call.
+same thesis, now with the shapes pinned down so a task can be built without making a design call. Brought up to date
+2026-12-25 for the matchmaker screens (D47 to D59).
 
 ## The picture
 
 ```
- build time (a developer's machine, network on)          run time (anyone's browser, network off)
+ build time (a developer's machine, network on)          run time (anyone's browser, works offline)
 
  adapters/bibliocommons/ ─fetch search pages─▶ .cache/          app/index.html
-      │            (robots.txt; paced, cached)             ├─ core/      the foundation
+      │            (robots.txt; paced, cached)             ├─ core/      the matchmakers and the foundation
       ▼                                                    ├─ modes/     one file each: choose six, say why
- data/slice.json  ◀── normalise, dedupe, drop blurbs       ├─ data/      slice, tags, practice (generated .js)
+ data/slice.json  ◀── normalise, dedupe, drop blurbs       ├─ data/      starter, slice, tags... (generated .js)
  data/tags.json   ◀── our own words, by hand               └─ localStorage: two shelves, never mixed
  data/practice.json                                                │
       │                                                            ▼
       └── tools/gen_data.py ──▶ app/data/*.js          a link out to the library's own page for the book
 ```
 
-Nothing at run time talks to the library. It cannot: the catalogue sends no CORS header (measured, `RESEARCH.md`).
+Nothing at run time talks to the library's catalogue. It cannot: the catalogue sends no CORS header (measured,
+`RESEARCH.md`). `core/net.js` makes the only two kinds of request there are: Open Library, for covers and for a title a
+person looks up (D52), and the library's events service, after a button press (D45). Each can be turned off.
 
 ## The data files
 
-Canonical JSON in `data/` (`slice`, `tags`, `practice`, and when present `found` and `events`), validated by
+Canonical JSON in `data/` (`starter`, `slice`, `tags`, `practice`, `services`, and when present `found` and `events`), validated by
 `data/*.schema.json`, and turned into
 `app/data/<name>.js` (`Nextbook.data.put('<name>', {...})`) by `tools/gen_data.py` so the folder works from
 `file://`. `tools/build.py` inlines them as `<script type="application/json" id="nb-<name>">` blocks instead.
@@ -110,6 +113,17 @@ workshop rather than copied from a publisher).
 At load, tags become facets on the work (`mood:quiet`, `pace:slow`) with labels "quiet books", "a slow pace". Modes that
 need mood or pace (challenge, time-box) work only on tagged works and must say how many untagged works they skipped.
 
+### `starter.json`, the big list (D47 to D50)
+
+1,653 books people borrow, in the shape of a slice work plus `cover` (an Open Library cover number), `pages`, and `checked`
+(`library`, `open` or none: where the kind of book was confirmed). Mood, pace and subjects are a model's tags, and the page
+says so. A book the slice also has is folded into the slice's entry, which leaves 1,679 in all. `tools/starter/README.md`
+says how it was made. A workshop starter leaves it out, and the app works without it.
+
+### `services.json`, the outside addresses (D52)
+
+The Open Library search and cover templates, and the links to three AI chats. Page code holds no address of its own.
+
 ### `found.json`, books found on request (D26)
 
 The slice is what the app knows before anyone asks. `found.json` is what a person's agent fetched because they asked:
@@ -128,8 +142,8 @@ duplicated. The shelf screen says "Your helper found 18 books for 'birds toronto
 whose title and author now match a found work are linked to it, so they gain subjects.
 
 This is the workshop's route to real, context-driven requests: the person asks in words, the agent fetches, the page
-reloads. It needs an agent with a terminal, so the hosted copy does not have it; the hosted copy's future route is the
-Open Library lookup (`BUILD.md` T8.10).
+reloads. It needs an agent with a terminal, so the hosted copy does not have it; there, "Look in Open Library" beside a search
+box finds a book the list lacks (D52).
 
 ### `practice.json`, the practice shelf
 
@@ -180,7 +194,7 @@ a mirror file, because times from one point show where the point is.
 
 ## The shelf
 
-Kept in `localStorage`. Three keys, never mixed:
+Kept in `localStorage`. Three keys, never mixed (what the matchmakers remember is separate, below):
 
 - `nextbook-own-v1`, the person's own shelf.
 - `nextbook-practice-v1`, the practice shelf: filled from `practice.json` on first use, with a banner that says it is
@@ -213,7 +227,8 @@ Each mode's last inputs and its shuffle seed are kept too, so blind date shows t
 }
 ```
 
-- `state` is one of `want`, `reading`, `read`, `stopped`. `rating` is `loved`, `liked`, `ok`, `not-for-me` or `null`.
+- `state` is one of `want`, `hold`, `reading`, `read`, `stopped`. `rating` is `loved`, `liked`, `ok`, `not-for-me` or `null`.
+- Optional `again: true` means read, and would read again (D53). It counts as loved unless rated otherwise.
 - Optional `from` says where an entry came from when it was imported (`tpl-shelf`, `goodreads`, ...), and optional
   `stars` keeps a 1 to 5 rating exactly as the other system gave it. Neither changes the weights; they keep an import
   honest and reversible. Unknown keys on an entry are kept and exported untouched.
@@ -427,9 +442,23 @@ The memory B is updated to L on every import, whatever the person decides, so a 
 - **Other platforms** produce the same thing, `{entries, works, complete: {shelf: true|false}}`, from their own reader
   in their own adapter. Goodreads and StoryGraph CSVs go through the same merge, with their own codes in `from`.
 
+## The matchmakers (`core/finder.js`, `core/match.js`, `core/friend.js`)
+
+`finder.js` draws the screens; the other two are pure. The shell lends it the store, the pool and the router, and calls
+`Nextbook.screens.draw(route, arg, lent)`. Without `finder.js` the app falls back to `#find` and the modes.
+
+- `match.js` holds each matchmaker's arithmetic: pairs, paths, short reads, unvisited shelves, arguments, four steps. Every
+  function takes data and returns works with a reason in words.
+- `friend.js` makes the short list of up to 40, writes the question for the person's own AI, and reads the answer: up to six
+  notes, each for a book that was offered. Anything else is dropped and named (D51).
+- `nextbook-finder-v1:<own|practice>` in `localStorage` holds, per shelf: the AI's `notes`, its `picks`, the books `passed` on,
+  what was last `asked`, and the chosen `view` of My books. It is not exported with the shelf.
+- Only `#book/<id>` and `#ask/<id>` put a book in the address, so a blind date never gives itself away.
+
 ## The model seam (`core/seam.js`)
 
-Optional everywhere. The app is complete with the box never touched. No keys and no API calls: the route is copy a
+This is the modes' route to a model. The matchmakers' own is `friend.js`, above, which can carry shelf titles because it shows
+them first. Optional everywhere. The app is complete with the box never touched. No keys and no API calls: the route is copy a
 prompt, paste it into any chat, paste the answer back. Two jobs, one guard.
 
 1. **Argue between finalists.** `finalistsPrompt(result, profile, pool, shelf)` writes the candidates as lines of
@@ -442,7 +471,7 @@ prompt, paste it into any chat, paste the answer back. Two jobs, one guard.
    a title that is not on the shelf is public catalogue data and a title that is, is the reading list. The call
    returns `{text, excluded}`, and the box says how many it left out. It asks for one line per candidate,
    `<id>: <one sentence>`, and ends "Answer with N lines. Do not change any files.", because the prompt may be pasted
-   into an agent's tab rather than a chat. No title from the shelf is ever in a prompt, so a workshop's "do not type
+   into an agent's tab rather than a chat. No title from the shelf is ever in a mode's prompt, so a workshop's "do not type
    your reading history into an AI" and the app tell the same truth.
 2. **Text to facets.** `labelsPrompt(text, facetLabels)` asks a model to choose up to four labels **from the slice's
    own facet list** for a piece of text (an event, a headline, a wish). Event hook and news diet use it.
@@ -473,19 +502,21 @@ Never stored; always derived.
 
 ## The shell (`core/shell.js`)
 
-Four screens behind the address hash, so a link or a reload lands in the same place:
+Screens behind the address hash, so a link or a reload lands in the same place:
 
-- `#shelf`: the practice banner and switch, add a book (search the slice by title or author first, type it in
-  second), the list with state and rating controls, export and import.
-- `#find` (the default): the loaded modes as cards, the chosen mode's inputs, its result, the model box.
+- `#home` (the default) and the other matchmaker screens, which `core/finder.js` draws and lists at its top.
+- `#shelf` (My books): a wall of covers or a list, and under it the ways to bring books in, save a copy or import one.
+- `#pile` (Every book in this copy): the whole list, to browse and search.
+- `#find` (the default without `finder.js`): the loaded modes as cards, the chosen mode's inputs, its result, the model box.
 - `#selftest`: runs every loaded mode's checks and the standard shelves in the browser, and lists data load status.
 - `#events` (when there is a list, or this copy may ask for the latest one): the events with the source and its date; the
   button for the latest list from every branch; filters for branch, week and travel; a page of 50 at a time.
 
 ## Packing
 
-- `tools/build.py` writes `dist/nextbook.html`: one file, every script and style inlined, data in JSON blocks, no
-  network request of any kind.
+- `tools/build.py` writes `dist/nextbook.html`: one file, every script and style inlined, data in JSON blocks. Its
+  policy lets it reach the hosts named in the data and no others.
+- `tools/build.py --site` writes `dist/site/`: that page with a manifest, icons and a service worker, to host over https (D58).
 - `tools/build.py --starter` writes `dist/starter/`, the workshop folder: the app with only the example mode listed
   and the workshop flag set, no found books, the contract, the mode briefs, and the tools a participant needs (check,
   build, serve, find). The exact list is `BUILD.md` T5.2, and what anything built on it may rely on is `BUILD.md`, "What the starter
@@ -494,18 +525,17 @@ Four screens behind the address hash, so a link or a reload lands in the same pl
 
 ## Hosted copy
 
-The same single file on a static host. `tools/build.py` makes it and `.github/workflows/pages.yml` publishes it;
-turning the workflow on is the maintainer's one-time step (`.github/PAGES.md`). The app needs no network to run. The one
-request it makes is the events screen's latest list, after a button press (D45). The other call that might ever be
-permitted is an optional Open Library lookup for a typed book outside the slice (CORS `*`, measured), off by default,
-saying what it will send — and it is not built (T8.10).
+`dist/site/` on a static host. `.github/workflows/pages.yml` builds and publishes it on a push to `main`
+(`.github/PAGES.md`). It can be put on a phone or a computer, and opens with no connection: `site/sw.js` keeps the site's own
+files, asks for the page fresh each time, and uses the kept copy when there is no answer in four seconds. It leaves every
+other address alone. `core/install.js` offers to install it, and does nothing in any other copy.
 
-## What the thin build deliberately lacks
+## What the app deliberately lacks
 
-Covers, blurbs, availability counts and live search. Each is on the library's page, one click away, and each is a
-copyright or a scraping problem we do not need to have.
+Publishers' blurbs, availability counts and live catalogue search. Each is on the library's page, one click away, and each is
+a copyright or a scraping problem we do not need to have. Covers are shown from Open Library, never stored here.
 
-### Optional local agent connection (D44)
+## Optional local agent connection (D44, D59)
 
 `serve.py --mirror` injects a polling helper; `Nextbook.shell.shelfSnapshot()` supplies a detached
 copy of the active store, including unsaved in-memory changes. The helper sends changes to a

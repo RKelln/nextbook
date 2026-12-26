@@ -34,7 +34,7 @@ many books; the library knows which ones are real and on its shelves. So you sug
 6. Tell the person, in plain words and short sentences:
    - the search line you ran;
    - how many books were added, and the strongest subjects the library's records carried, if any;
-   - where they went: "They went into the pile, not on your shelf. The pile is the books Nextbook can suggest from. You can see them on the Pile screen in the app, and a way of choosing can now pick them."
+   - where they went: "They went into the books Nextbook can suggest from (the pile), not on your shelf. See them under 'Every book in this copy' at the foot of the page. The matchmakers can now pick them."
    - when they will see them, in one sentence that fits how the app is open (step 7);
    - how many of your suggestions the library had, and which it did not, by name. Say plainly that a title not
      found may be one you made up or remembered wrongly, or one this library does not hold; do not argue for it.

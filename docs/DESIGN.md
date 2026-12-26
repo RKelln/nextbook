@@ -2,6 +2,10 @@
 
 Written 2026-11-03, from a working session with the maintainer. This is the settled shape; the open questions are at the bottom.
 
+**Since then (2026-12-25):** the finished app is built around **matchmakers**, ten ways to find the next book, and a friend-like note
+from the person's own AI (`DECISIONS.md` D47 to D59). What follows is the thinking under it and the design of the **modes**,
+which people can still build. Where the two differ, the decisions win.
+
 ## The problem
 
 A library catalogue is a good tool for finding a book you already know about. It is a poor tool for the question people
@@ -14,10 +18,10 @@ but not you.
 What neither has is the person's own shelf: what they finished, what they abandoned, what they rated, what they have
 time for.
 
-## Optional agent access (D44)
+## Optional agent access (D44, D59)
 
 The app works offline without AI. A person can separately enable `serve.py --mirror` so an agent reads
-the active shelf without an export, and use the inbox for writes. The agent warns before either operation
+the active shelf without an export, chooses books and puts them on the page with its reasons, and marks what it is told. The agent warns before either operation
 that the titles and related details it handles become part of the AI conversation. This explicit choice
 replaces D36's export-only read rule; it does not change the copy/paste prompt's shelf-title exclusions.
 
@@ -121,7 +125,7 @@ That list is the product.
 - Embeddings over licensed text: they do not launder copyright, they may inherit CC BY-SA obligations, and nobody can
   audit a vector.
 - Accounts, telemetry, or a server that holds a shelf.
-- A model anywhere except between six finalists.
+- A model that chooses outside a list we hold. It picks from a short list, and the page drops anything invented (D51).
 
 ## How we would know it worked
 
@@ -134,10 +138,10 @@ working, and that is the residency's actual product.
 
 ## Open questions
 
-1. Product name and domain. `nextbook` is the working repo name only. Anything implying the library endorses it needs
+1. Product name. The app is Nextbook, at `nextbook.ryankelln.com`. Anything implying the library endorses it needs
    the library's agreement first, which is why a TPL-branded subdomain is not assumed here.
-2. Whether the hosted copy fetches anything at runtime. **Proposed (2026-11-03):** not in the first release. An optional
-   Open Library lookup for a typed book is a P1 task, off by default.
+2. Whether the hosted copy fetches anything at runtime. **Settled:** two things, covers and lookups from Open Library (D52), and
+   the latest events (D45).
 3. A curated pack or an empty start. **Proposed (2026-11-03):** both, separated. The catalogue slice is the list; the
    reading pack becomes our own words (`data/tags.json`: mood, pace, a note) and the practice shelf. The own shelf
    starts empty.

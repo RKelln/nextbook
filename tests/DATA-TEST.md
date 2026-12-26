@@ -13,12 +13,33 @@ number at the end changes, and it is always the control's place on the page, cou
 
 | Name | What it is | What pressing it does |
 |---|---|---|
-| `nav-find` | Tab "Suggestions" | Goes to `#find`. |
-| `nav-shelf` | Tab "Shelf" | Goes to `#shelf`. |
+| `nav-home` | Tab "Find a book" | Goes to `#home`. Without the matchmaker screens it is `nav-find`, "Suggestions", and goes to `#find`. |
+| `nav-shelf` | Tab "My books" | Goes to `#shelf`. |
 | `nav-events` | Tab "Events" | Goes to `#events`. Drawn when there is a list of events (the snapshot in `app/data/events.js`, or the latest list), or when this copy may ask for the latest list; otherwise no tab. |
-| `nav-selftest` | Tab "Self-test" | Goes to `#selftest`. |
+| `foot-pile`, `foot-selftest` | Links at the foot, "Every book in this copy" and "Check this copy" | Go to `#pile` and `#selftest`. |
+| `foot-install` | Link "Put Nextbook on this device" | Asks the browser to install, or says how on an iPhone. Hosted copy only. |
+| `message`, `message-undo`, `message-close` | The note at the foot of the screen, its Undo and its close button | Undo takes back what the note says. |
 
-The hash is the place: a reload keeps `#shelf` or `#selftest`, and no hash shows `#find`.
+The hash is the place: a reload keeps `#shelf` or `#selftest`, and no hash shows `#home`.
+
+## The matchmaker screens (`core/finder.js`)
+
+`f-back` goes back, on every one. A book that is suggested has `<place>-read-loved`, `-liked`, `-not-for-me` and `-again`: "Read
+it already?", in one press.
+
+| Screen | Names |
+|---|---|
+| `#start` | `start-search`, `start-add-N-loved` (`-liked`, `-not-for-me`), `start-want-N`, `start-wider` (look in Open Library), `start-typed`, `start-remove-N`, `start-go`, `start-practice`, `start-books` (the switch for Open Library) |
+| `#home` | `home-<matchmaker>` (`home-pick`, `home-blind`...), `home-add`, `home-own`, `home-practice` |
+| `#pick` | `pick-list`, `pick-ai` (the AI's picks), and on each card `pick-open-N`, `pick-save-N`, `pick-pass-N`, with N as `ai-1` for the AI's; `pick-more`, `pick-unpass`, `pick-ask` |
+| `#blind` | `blind-open`, `blind-book`, `blind-next` |
+| `#pair` | `pair-a`, `pair-b`, `pair-neither`, `pair-round`, `pair-book`, `pair-again` |
+| `#path` | `path-from`, `path-search`, `path-goal-N`, `path-steps`, `path-save`, `path-start`, `path-other` |
+| `#short`, `#never` | `short-evening`, `short-weekend`, `short-week`, `short-list`; `never-N`, `never-list`, `never-back` |
+| `#argue`, `#deep` | `argue-pair`, `argue-why`, `argue-save`, `argue-next`, `argue-other`, `argue-ask`; `deep-N`, `deep-more`, `deep-steps`, `deep-save`, `deep-start`, `deep-other` |
+| `#ask` | `ask-question`, `ask-spoil-yes`, `ask-spoil-no`, `ask-send-N` (untick a title), `ask-prompt`, `ask-copy`, `ask-chat-N`, `ask-answer`, `ask-read`, `ask-error` |
+| `#book/<id>` | `book-note`, `book-heavy`, `book-spoil`, `book-wrong`, `book-save`, `book-library`, `book-again`, `book-ask`, `book-ask-spoil`, `book-near-N`, `book-remove` |
+| `#shelf` | `mine-N` (a cover), `mine-group-<name>`, `mine-all-<name>`, `mine-search`, `mine-view-covers`, `mine-view-list`, `mine-add`, `mine-keep` and `mine-save-copy` (the line about saving a copy) |
 
 ## The practice banner
 

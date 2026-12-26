@@ -2,7 +2,8 @@
 
 For a builder — a person, or an agent working one task at a time. Each task says what to read, what to make,
 what to port, and a check that can fail. The design is `ARCHITECTURE.md`; the data is `DATA.md`; the mode contract is
-`CONTRACT.md`. Rewritten 2026-11-03 after the design review: a dependency order instead of a calendar, the human
+`CONTRACT.md`. **This is the plan the foundation, the modes and the workshop starter were built from.** The finished app came after it:
+see `DECISIONS.md` D47 on, and `TODO.md` for what is next. Rewritten 2026-11-03 after the design review: a dependency order instead of a calendar, the human
 checks at the front, and a priority order instead of a cut list.
 
 **Target:** a starter a beginner can open on a shared library machine with nothing installed, and a contract they
@@ -510,7 +511,7 @@ guarantees", above. The original plan's rows K1 to K5 were that work, and they b
   sign-in form, so "Sign in and hold" is right whether or not they are signed in.
 - [x] **T8.13 The way back from the library** (D41). Steps with links to each library shelf, a drop box for the
   saved pages, and one note on coming back to the tab after a library link, on the own shelf only.
-- [ ] **T8.10 Look further, with Open Library** (D26). For the hosted copy, where there is no agent: a "Look further"
+- [x] **T8.10 Look further, with Open Library** (D26; built as D52, on by default with a plain switch). For the hosted copy, where there is no agent: a "Look further"
   button under any result searches Open Library (CORS `*`, measured) by the profile's top subject words, never shelf
   titles; maps its subjects to ours by `norm()`; results join the pool as found works with library search links. Off
   by default; says what it will send before it sends it; caches in the browser.

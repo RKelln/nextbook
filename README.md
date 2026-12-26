@@ -46,10 +46,12 @@ copy each keep their own shelf, so use "Download the shelf file" on the shelf sc
 paste and what you share with it, and the service behind it may keep that, so read its terms before you hand it your
 reading list.
 
-## The shape in five lines
+## How a mode works, in five lines
+
+The matchmakers are built in. A mode is the part you can add yourself.
 
 1. The person keeps a shelf: what they have read, are reading, want, and how they rated it.
-2. A **mode** narrows **the pile** (the books the app can suggest from; the Pile screen lists it, and it does not search the
+2. A **mode** narrows **the pile** (the books the app can suggest from; "Every book in this copy" at the foot of the page lists it, and it does not search the
    library when you ask) to at most six candidates with a cheap, explainable rule, and says why for each.
 3. Optionally, a model argues for the picks, one sentence each, using only the candidates it was given. The answer is
    checked against the pile; anything invented is dropped and named.
@@ -80,10 +82,11 @@ nothing at all about a pick, or reaches for the network, a clock or the DOM.
 
 | Path | What it holds |
 |---|---|
-| `app/` | the app. `core/` is the foundation (shelf, data, scoring, reasons, links, contract, model seam, shell); `modes/` is where one file per mode goes |
-| `data/` | the data: `slice.json` (works), `tags.json` (facets and a note in our own words), `practice.json`, `events.json`, and their schemas |
+| `app/` | the app. `core/` is the matchmaker screens and the foundation (shelf, data, scoring, reasons, links, contract, model seam, shell); `modes/` is where one file per mode goes |
+| `data/` | the data: `starter.json` (the big list), `slice.json` (60 hand-tagged books), `tags.json` (their mood, pace and a note in our own words), `services.json` (the outside addresses), `practice.json`, `events.json`, and their schemas |
+| `site/` | what only the hosted copy has: the manifest, icons and service worker |
 | `adapters/` | the only code that knows the library's platform, plus the pack converter. Which library is one file, `adapters/bibliocommons/libraries/` |
-| `tools/` | `build.py` (one file, demo, starter), `serve.py`, `find.py`, `check-mode.js` + `check.sh`, `gen_data.py`, `packets.py`, `agent.py`, `inbox.py`, `read-shelf.py` |
+| `tools/` | `build.py` (one file, site, demo, starter), `serve.py`, `find.py`, `check-mode.js` + `check.sh`, `gen_data.py`, `packets.py`, `agent.py`, `inbox.py`, `read-shelf.py`, and for design work and releases `screens.py` and `browser_test.py`. `starter/` made the big list |
 | `tests/` | Node tests for the core and the screens, Python tests for the adapters and the tools, fixtures, and `DATA-TEST.md` (the `data-test` names) |
 | `reference/modes/` | three finished modes with their checks, for a projector or a reading |
 | `docs/` | design, architecture, data, contract, decisions, the build plan, the mode briefs |
@@ -91,8 +94,12 @@ nothing at all about a pick, or reaches for the network, a clock or the DOM.
 
 ## Bring your own books
 
-The app starts from a snapshot, not a live catalogue: `data/slice.json` is 60 real books taken from a reading pack
-(not yet matched to the catalogue, so their links are searches), and `data/tags.json` is our own facet words for them. Two ways to make it yours:
+The app starts from a snapshot, not a live catalogue: 1,679 books, chosen from what people borrow. `data/starter.json` is most
+of them. A model tagged their mood, pace and subjects, the kind of book was checked against library headings where they
+could be found, and the page says which is which. `data/slice.json` is 60 books tagged by hand from a reading pack. Their
+links are searches, because they are not yet matched to the catalogue. Ways to make it yours:
+
+- **A big list of your own** → `tools/starter/README.md`.
 
 - **A pack you write** (books, genres, themes, mood, pace) → `adapters/pack/pack_to_slice.py`. The pack that made
   this repo's data is `data/pack/books.json`; put yours there, or point `NEXTBOOK_PACK` at it, and run the converter.
@@ -111,14 +118,16 @@ Never a crawl. The app asks for what a person asked for, keeps what came back, a
 
 - **No tracking, no accounts, no remote shelf storage.** A person's reading history stays in their browser by default. Export is a
   file they hold.
-- **A book on the person's shelf never goes into a model prompt.** Candidate titles are public catalogue data; a shelf
-  title is the reading list. The prompt leaves shelf books out and says how many.
+- **A shelf title goes to an AI only when the person sends it.** "Ask your AI" shows every title it would carry, lets them
+  untick any, and does nothing until they press Copy. A mode's prompt never carries one: it leaves shelf books out and
+  says how many. The local agent connection is off until someone starts it.
 - **No ingestion of NoveList.** The library's "You may also like" is licensed editorial content. Link to it, never copy
   it.
 - **No bulk mirror of the catalogue.** Query and cache what a person looked at. Never crawl every record so we own a
   copy.
 - **No publisher blurbs in our own pages.** Our words, the library's page, the library's blurb.
-- **No model in the search path.** Models argue between finalists; arithmetic narrows the field.
+- **A model only chooses among books that exist.** Arithmetic narrows the field first, and the page drops and names anything a
+  model invents.
 
 These come from the app's job, not from taste. `docs/DECISIONS.md` records what each one cost.
 
@@ -126,7 +135,7 @@ These come from the app's job, not from taste. `docs/DECISIONS.md` records what 
 
 The events screen shows the library's events from a snapshot that comes with the copy. A button on that screen, "Get
 the latest events from all branches", asks the library's events service for the next three weeks, from every branch.
-That is the app's one network request: a GET to one host named in the library's settings, sending nothing about your
+That and Open Library (covers, and titles you look up) are the app's only two network uses. This one is a GET to one host named in the library's settings, sending nothing about your
 books, only after you press the button, remembered in your browser with a button to stop, and never in a workshop copy.
 Filter by branch and by week; the screen shows a page at a time.
 
@@ -138,8 +147,9 @@ only. The files are never committed, packed into a build, exported with a shelf,
 
 ## Status
 
-The foundation is built and checked: the Node and Python tests, the three reference modes and the example mode pass
-before every publish. The one-file build asks for nothing until a person presses "Get the latest events" on the events screen, and then only the library's events service (a policy in the file lets the page connect to that host and no other). A reading list can be imported from Goodreads or StoryGraph,
+Ten matchmakers and the foundation are built and checked: the Node and Python tests, the three reference modes and the example
+mode pass before every publish. A policy in the one-file build lets the page connect to Open Library and the library's
+events service, and nowhere else. What comes next is in `TODO.md`. A reading list can be imported from Goodreads or StoryGraph,
 merged with the shelves the library already keeps, and matched to the catalogue a book at a time. A shelf page saved
 from the library's own site can be brought in too, with one Undo, a list of what the two disagree about, and nothing
 of the page's account data kept. The eleven mode briefs in `docs/modes/` are deliberately

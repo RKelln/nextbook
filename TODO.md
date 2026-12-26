@@ -13,6 +13,13 @@ Waiting for the final API, expected in January 2027. Do not build against the tr
   `document.modelContext` during the trial), and check which AIs can use it. It changes rules 1 and 7 in `AGENTS.md`, so
   it needs a decision in `docs/DECISIONS.md`.
 
+## Next for the app
+
+- Matchmakers not built yet: From the news, From an event, What to put on hold, Swap with a friend, Book club, Make your own.
+- Restricted book sources, for a downloaded copy only, behind a plain notice the person accepts.
+- The Events screen in the new design.
+- Try the hosted copy on a real iPhone, and the app with a real screen reader. Neither has been done.
+
 ## Harness-agnostic
 
 Done (2026-11-19):

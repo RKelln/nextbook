@@ -1,7 +1,8 @@
 # AGENTS.md
 
-Read this before changing anything. Then read `docs/BUILD.md`, which is the task list, and only the documents your
-task names.
+Read this before changing anything. `TODO.md` is what comes next. `docs/BUILD.md` is the plan the foundation and modes were built
+from, with its task list, and `docs/DECISIONS.md` says why things are as they are (D47 on is the finished app). Open only the
+documents your task names.
 
 ## What you are building
 
@@ -82,7 +83,8 @@ adapters/pack/          a reading pack (books, genres, mood, pace, a note) and t
 tools/                  build.py, distance-map.py (a person's travel times), serve.py, check-mode.js + check.sh (a mode's checks), gen_data.py, find.py,
                         packets.py (a paste packet per brief), agent.py (the person's own agent: read taste, search, hand back picks, mark books),
                         inbox.py (the one writer of the page's inbox), read-shelf.py,
-                        screens.py (screenshots of every screen, for design work; dev only)
+                        screens.py (screenshots of every screen) and browser_test.py (three real browsers), both dev only,
+                        starter/ (how the big list was made)
 .agents/skills/         the one source of the agent skills: check, distance-map, find-books, new-mode, use-nextbook.
                         Edit them here, then run `python3 tools/sync-skills.py`; it rewrites .claude/skills/ (copies) and
                         .claude/commands/ (thin wrappers, so /check works in Claude Code). `--check` fails on drift
