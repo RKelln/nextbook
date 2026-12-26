@@ -79,6 +79,9 @@ class OneFileTest(unittest.TestCase):
             if m:
                 origins.add(m.group(1))
         self.assertTrue(origins, "the library has no address to allow")
+        # data/services.json: the free book catalogue and the links to AI chats (D52), and nothing else.
+        services = json.loads((REPO / "data" / "services.json").read_text(encoding="utf-8"))
+        origins.update(re.match(r"(https://[^/]+)", v).group(1) for v in strings(services) if v.startswith("https://"))
         found = []
         for body in build.BLOCK_RE.findall(self.html):
             for value in strings(json.loads(re.sub(r"^<script[^>]*>|</script>$", "", body))):
@@ -216,12 +219,24 @@ class PolicyTest(unittest.TestCase):
         self.assertNotIn("unsafe-eval", self.policy(html)["script-src"])
         self.assertEqual(self.policy(html)["default-src"], "'none'")
 
-    def test_the_page_may_connect_to_the_events_host_and_no_other(self):
+    def test_the_page_may_connect_to_the_events_host_and_the_catalogue_and_no_other(self):
         html, info = build.build_page()
         slice_doc = block_json(html, "slice")
         host = re.match(r"https://[^/]+", slice_doc["library"]["events"]["apiUrl"]).group(0)
-        self.assertEqual(self.policy(html)["connect-src"], host)
-        self.assertEqual(info["connect"], host)
+        # And the book catalogue named in data/services.json (D52), whose covers are the only outside pictures.
+        services = json.loads((REPO / "data" / "services.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.policy(html)["connect-src"], host + " https://openlibrary.org")
+        self.assertEqual(info["connect"], host + " https://openlibrary.org")
+        self.assertEqual(self.policy(html)["img-src"], "data: " + " ".join(services["books"]["coverHosts"]))
+        self.assertEqual(self.policy(html)["font-src"], "data:")
+
+    def test_an_odd_catalogue_address_stops_the_build(self):
+        good = json.loads((REPO / "data" / "services.json").read_text(encoding="utf-8"))
+        for change in ({"search": "http://openlibrary.org/x"}, {"coverHosts": ["https:"]}, {"coverHosts": ["https://a.test; script-src *"]}):
+            with self.subTest(change=change):
+                body = json.dumps({**good, "books": {**good["books"], **change}})
+                with self.assertRaises(build.BuildError):
+                    build.book_origins(body)
 
     def test_a_file_built_in_a_workshop_folder_can_be_edited_and_keeps_its_one_connection(self):
         # The take-home file is the person's to change, so a hash must not blank it at the first edit.
@@ -233,7 +248,9 @@ class PolicyTest(unittest.TestCase):
         hosted, _ = build.build_page()
         policy = self.policy(html)
         self.assertEqual(policy["script-src"], "'unsafe-inline'")
-        self.assertEqual(policy["connect-src"], self.policy(hosted)["connect-src"])
+        # A workshop folder leaves the catalogue out, so its one connection is the events service.
+        self.assertEqual(policy["connect-src"], self.policy(hosted)["connect-src"].split(" ")[0])
+        self.assertEqual(policy["img-src"], "data:")
         self.assertEqual(policy["default-src"], "'none'")
         self.assertIn("Yours to change", html)
         self.assertNotIn("Yours to change", hosted)

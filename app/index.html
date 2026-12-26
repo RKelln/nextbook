@@ -4,18 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17181a" media="(prefers-color-scheme: dark)">
-<title>nextbook</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10161d" media="(prefers-color-scheme: dark)">
+<title>Nextbook</title>
+<link rel="stylesheet" href="font.css">
 <link rel="stylesheet" href="nextbook.css">
 </head>
 <body>
 <header class="nb-masthead">
-<h1>nextbook</h1>
-<p class="nb-intro">Books to try next, from your library, with a reason for each.</p>
-<p class="nb-line">Saved in this browser only. Your books never leave this page.</p>
+<h1>Nextbook</h1>
 </header>
 <main id="app"></main>
+<footer class="nb-foot">
+<p class="nb-intro">A matchmaker for you and your next book.</p>
+<p class="nb-line">Your books are saved in this browser. Nothing about you is sent anywhere unless you choose to.</p>
+</footer>
 
 <!-- Classic scripts, in order, so the folder works from file://. A data file that
      is not here yet is fine: Nextbook.data.get returns null and the shell says so. -->
@@ -27,14 +30,15 @@
 <script src="core/contract.js"></script>
 <script src="core/seam.js"></script>
 <script src="core/friend.js"></script>
+<script src="core/match.js"></script>
 <script src="core/store.js"></script>
 <script src="core/merge.js"></script>
 <script src="core/import.js"></script>
 <script src="core/library-shelf.js"></script>
 <!-- Reads the helper's note (data/inbox.js); core/shell.js applies it once at boot. -->
 <script src="core/inbox.js"></script>
-<!-- The only network code: it asks the library's events service for the list, and only once the
-     person has said yes on the events screen. Never in a workshop copy. -->
+<!-- The only network code: the library's events list, once the person has said yes on the events
+     screen, and Open Library for a title they look up and for covers. Never in a workshop copy. -->
 <script src="core/net.js"></script>
 <script src="core/eventlist.js"></script>
 <!-- Reads a person's own travel times (data/distance.js, or a file they add on the events
@@ -45,6 +49,7 @@
 <script src="data/practice.js"></script>
 <!-- The big starting list (tools/starter/). A workshop copy leaves it out; a missing file is fine. -->
 <script src="data/starter.js"></script>
+<script src="data/services.js"></script>
 <script src="data/found.js"></script>
 <script src="data/events.js"></script>
 <!-- A workshop copy drops in data/workshop.js, which sets the flag that makes the practice
@@ -57,6 +62,7 @@
      books in, and remembers that it did, so a reload does nothing. A missing file is fine. -->
 <script src="data/inbox.js"></script>
 <script src="modes/list.js"></script>
+<script src="core/finder.js"></script>
 <script src="core/shell.js"></script>
 </body>
 </html>

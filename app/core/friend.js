@@ -6,7 +6,7 @@
 // connected account. Nothing here sends anything, and nothing here reads a clock, the page or storage.
 //
 //   Nextbook.friend.shortlist(shelf, pool, {n, audience})  -> works, best first, varied
-//   Nextbook.friend.prompt({shelf, books, pool, question, spoil}) -> {text, sent: [{title, author, said}]}
+//   Nextbook.friend.prompt({shelf, books, pool, question, spoil, one}) -> {text, sent: [{title, author, said}]}
 //   Nextbook.friend.read(answer, {books, shelf})           -> {kept: [note], dropped: [sentence], reason}
 //
 // A note: {id, from: 'a title on the shelf' or '', why, like, skip, heavy: [words], spoil}. `why` is about this person;
@@ -36,6 +36,12 @@
     return stop > max / 2 ? cut.slice(0, stop + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…';
   }
 
+  function mix(id) {
+    var n = 7, s = str(id);
+    for (var i = 0; i < s.length; i++) n = (n * 33 + s.charCodeAt(i)) % 1000003;
+    return n;
+  }
+
   // What the person has said about their books. A wish is not evidence, so "want" and "on hold" are left out.
   function told(shelf) {
     var order = { loved: 0, 'not-for-me': 1, liked: 2, ok: 3 };
@@ -49,7 +55,8 @@
   }
 
   // The best matches by the ordinary arithmetic, thinned so one author or one series cannot fill the list. A later
-  // volume is offered only when the person knows the series. Ties go by id, so the same shelf gives the same list.
+  // volume is offered only when the person knows the series. Ties go by a mix of the id, so a shelf the app knows nothing
+  // about gets a spread of the list and not the start of the alphabet, and the same shelf still gives the same list.
   function shortlist(shelf, pool, opts) {
     var o = opts || {};
     var n = o.n || LIST;
@@ -61,16 +68,17 @@
       have[norm(e.title || (e.work && e.work.title))] = true;
       if (!e.work) return;
       list(e.work.series).forEach(function (s) { haveSeries[norm(s)] = true; });
-      if (e.rating === 'loved' || e.rating === 'liked') readers[e.work.audience] = true;
+      if ((e.rating === 'loved' || e.rating === 'liked') && e.work.audience) readers[e.work.audience] = true;
     });
     var wanted = o.audience ? [o.audience] : Object.keys(readers);
+    if (!wanted.length) wanted = ['ADULT'];       // nothing liked that we know: grown-up books, not everybody's
     var scored = list(pool && pool.works).filter(function (w) {
       if (!w || have[norm(w.title)]) return false;
       if (wanted.length && wanted.indexOf(w.audience) === -1) return false;
       var known = list(w.series).some(function (s) { return haveSeries[norm(s)]; });
       return !(Number(w.seriesNumber) > 1 && !known);
     }).map(function (w) { return { w: w, s: Nextbook.score(w, profile, (pool && pool.facets) || {}).score }; });
-    scored.sort(function (a, b) { return b.s - a.s || (a.w.id < b.w.id ? -1 : 1); });
+    scored.sort(function (a, b) { return b.s - a.s || mix(a.w.id) - mix(b.w.id) || (a.w.id < b.w.id ? -1 : 1); });
     var authors = Object.create(null), series = Object.create(null), out = [];
     for (var i = 0; i < scored.length && out.length < n; i++) {
       var w = scored[i].w, a = str(w.authorKey) || norm(w.author), s = norm(list(w.series)[0]);
@@ -92,15 +100,16 @@
     sent.forEach(function (e) { lines.push('- ' + e.title + (e.author ? ' by ' + e.author : '') + ': ' + e.said); });
     if (!sent.length) lines.push('- nothing yet');
     if (clean(o.question)) lines.push('', 'What they are after today: ' + clip(o.question, 300));
-    lines.push('', 'The books to choose from (id | title | author):');
+    lines.push('', o.one ? 'The book they are asking about (id | title | author):' : 'The books to choose from (id | title | author):');
     list(o.books).forEach(function (w) {
       lines.push(w.id + ' | ' + clean(w.title) + ' | ' + clean(w.author));
     });
-    lines.push('',
+    if (o.one) lines.push('', 'Tell them about this one book. If it does not suit them, say so kindly in "why". If you do not know it, answer [].');
+    else lines.push('',
       'Pick up to ' + PICKS + ' from this list only, best first. At most one by any author. Make at least one a less obvious',
       'choice you can defend. Think about what they enjoyed (voice, feeling, pace, questions), not only the subject.',
-      'Do not pick a book you do not know. Fewer good picks beat six weak ones.',
-      '', 'For each pick write:',
+      'Do not pick a book you do not know. Fewer good picks beat six weak ones.');
+    lines.push('', o.one ? 'Write:' : 'For each pick write:',
       '- "from": the one title above that best explains the pick, copied exactly.',
       '- "why": 1 or 2 short plain sentences to them, specific about both books.',
       '- "like": 2 short plain sentences for any reader. What it is about as it opens, then what it is like to read. Do not',
@@ -114,7 +123,7 @@
     }
     lines.push('', 'Rules: spoilers ' + (o.spoil ? 'only in "spoil"' : 'nowhere') + '. No hype. Say only what you are sure of; leave out',
       'a place, a name or a date you would have to guess. Plain words, about grade 6 to 8.',
-      '', 'Answer with ONLY a JSON array, one object per pick, with the keys id, from, why, like, skip, heavy' + (o.spoil ? ', spoil' : '') + '.');
+      '', 'Answer with ONLY a JSON array, ' + (o.one ? 'holding one object' : 'one object per pick') + ', with the keys id, from, why, like, skip, heavy' + (o.spoil ? ', spoil' : '') + '.');
     return { text: lines.join('\n'), sent: sent };
   }
 

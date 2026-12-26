@@ -1,5 +1,6 @@
 'use strict';
-// The only network code in the app: ask one events service for the library's list of events.
+// The only network code in the app: ask one events service for the library's list of events, and one free book
+// catalogue for a title the person looks up (D52, at the foot of this file).
 //
 // Ported from searchdesk/core/net.js (MIT, same author), with the library named in data and
 // not in code: the service's address and the library's organiser ids come from the slice,
@@ -341,7 +342,7 @@
     var timeout = opts && typeof opts.timeout === 'number' && opts.timeout > 0 ? opts.timeout : TIMEOUT;
     var deadline = opts && typeof opts.deadline === 'number' ? opts.deadline : 0;
     return new Promise(function (resolve, reject) {
-      var cfg = config();
+      var cfg = opts && opts.books === true ? booksConfig() : config();
       if (!cfg || inWorkshop()) { reject(new Error(t('netErrNone'))); return; }
       var u = typeof url === 'string' ? url : '';
       if (!/^https:\/\//.test(u) || hostOf(u).toLowerCase() !== cfg.host) { reject(new Error(t('netErrHost'))); return; }
@@ -513,6 +514,69 @@
     return c;
   }
 
+  // ---- The book catalogue (D52) ----------------------------------------------------------------
+  // Two uses, both to the service named in data/services.json and neither in a workshop copy: a search for the words the
+  // person typed, when they press the button, and cover pictures by number. No cookies and no page address go with
+  // either. The first visit says so next to the box, and "Work without it" turns both off for good.
+  var BOOKS_KEY = 'nextbook1:books-off';
+  var booksOff = null, lastBooks = 0;
+
+  function booksConfig() {
+    var all = null;
+    try { all = Nextbook.data.get('services'); } catch (e) { all = null; }
+    var b = isObj(all) && isObj(all.books) ? all.books : null;
+    if (!b || typeof b.search !== 'string' || typeof b.cover !== 'string') return null;
+    if (!/^https:\/\/[^\s\/?#]+\//.test(b.search) || !/^https:\/\/[^\s\/?#]+\//.test(b.cover)) return null;
+    return { name: tidy(b.name, 60), search: b.search, cover: b.cover, host: hostOf(b.search).toLowerCase() };
+  }
+
+  function booksAvailable() { return !!booksConfig() && !inWorkshop() && typeof window.fetch === 'function'; }
+  function booksOn() { return booksAvailable() && booksOff !== true && readItem(BOOKS_KEY) !== '1'; }
+  function setBooks(on) {
+    booksOff = !on;
+    if (on) removeItem(BOOKS_KEY); else writeItem(BOOKS_KEY, '1');
+  }
+
+  function cleanBook(d) {
+    if (!isObj(d) || typeof d.title !== 'string' || !d.title.trim()) return null;
+    var key = /^\/works\/(OL\d{1,12}W)$/.exec(String(d.key || ''));
+    var whole = function (v, min, max) { return typeof v === 'number' && v === Math.floor(v) && v >= min && v <= max ? v : null; };
+    return key ? {
+      id: 'ol-' + key[1].toLowerCase(), title: tidy(d.title, 200),
+      author: tidy(Array.isArray(d.author_name) ? d.author_name[0] : '', 120),
+      year: whole(d.first_publish_year, 1, 2200), pages: whole(d.number_of_pages_median, 1, 5000), cover: whole(d.cover_i, 1, 1e10),
+      subjects: (Array.isArray(d.subject) ? d.subject : []).filter(function (s) { return typeof s === 'string'; })
+        .slice(0, 80).map(function (s) { return tidy(s, 80); })
+    } : null;
+  }
+
+  // At most one search a second, as the service asks.
+  function findBooks(words) {
+    if (!booksOn()) return Promise.reject(new Error(t('netErrNone')));
+    var q = tidy(words, 120);
+    var wait = Math.max(0, lastBooks + 1000 - Date.now());
+    lastBooks = Date.now() + wait;
+    return new Promise(function (resolve) { setTimeout(resolve, wait); }).then(function () {
+      return get(booksConfig().search.replace('{q}', encodeURIComponent(q)), { books: true });
+    }).then(function (data) {
+      return (isObj(data) && Array.isArray(data.docs) ? data.docs : []).map(cleanBook).filter(Boolean);
+    });
+  }
+
+  // An <img> for a cover number, or null. `failed` is called when the picture does not come.
+  function cover(id, failed) {
+    if (!booksOn() || typeof id !== 'number' || !(id > 0) || id !== Math.floor(id)) return null;
+    var img = window.document.createElement('img');
+    img.setAttribute('alt', '');
+    img.setAttribute('loading', 'lazy');
+    img.setAttribute('referrerpolicy', 'no-referrer');
+    if (typeof failed === 'function') img.addEventListener('error', failed);
+    img.setAttribute('src', booksConfig().cover.replace('{id}', String(id)));
+    return img;
+  }
+
+  Nextbook.net.books = { available: booksAvailable, on: booksOn, set: setBooks, find: findBooks, cover: cover, clean: cleanBook,
+    name: function () { var c = booksConfig(); return c ? c.name : ''; } };
   Nextbook.net.available = available;
   Nextbook.net.enabled = enabled;
   Nextbook.net.setEnabled = setEnabled;

@@ -51,9 +51,12 @@ LEAKS = ["null", "undefined", "[object Object]", "NaN"]
 READY = "window.Nextbook && Nextbook.shell && Nextbook.shell.ready === true"
 
 # Taps used by more than one shot.
-OWN = "document.querySelector('[data-test=shelf-use-own]').click()"
-FIRST_READING = "document.querySelector('[data-test=shelf-state-1] input[value=reading]').click()"
-FIRST_WANT = "document.querySelector('[data-test=shelf-state-1] input[value=want]').click()"
+PRACTICE = "document.querySelector('[data-test=foot-practice]').click(); location.hash = '#shelf'; Nextbook.shell.render(); "
+OWN = "Nextbook.shell.render()"
+# A first visit, and the matchmakers on the made-up shelf.
+MADE_UP = "document.querySelector('[data-test=foot-practice]').click(); "
+FIRST_READING = PRACTICE + "document.querySelector('[data-test=shelf-state-1] input[value=reading]').click()"
+FIRST_WANT = PRACTICE + "document.querySelector('[data-test=shelf-state-1] input[value=want]').click()"
 # Two saved On Hold pages, made in the page from two slice books: both held, then none.
 HOLDS_TWICE = (
     "const ws = Nextbook.data.get('slice').works.slice(0, 2);"
@@ -69,15 +72,23 @@ HOLDS_TWICE = (
 
 # name: (hash, JS to run once the page is ready, or None).
 SHOTS = {
-    "find": ("find", None),
-    "shelf": ("shelf", None),
+    "start": ("home", None),
+    "home": ("home", MADE_UP),
+    "pick": ("home", MADE_UP + "Nextbook.shell.go('pick')"),
+    "blind": ("home", MADE_UP + "Nextbook.shell.go('blind')"),
+    "pair": ("home", MADE_UP + "Nextbook.shell.go('pair')"),
+    "path": ("home", MADE_UP + "Nextbook.shell.go('path'); document.querySelector('[data-test=path-goal-3]').click()"),
+    "ask": ("home", MADE_UP + "Nextbook.shell.go('ask')"),
+    "book": ("home", MADE_UP + "Nextbook.shell.go('book/piranesi')"),
+    "find": ("find", MADE_UP + "Nextbook.shell.go('find')"),
+    "shelf": ("shelf", PRACTICE),
     "shelf-own-empty": ("shelf", OWN),
     # The way back from the library: the import panel open on the own shelf, steps and drop box.
     "shelf-own-import": ("shelf", OWN + "; document.querySelector('[data-test=fold-library]').open = true"),
     "shelf-reading": ("shelf", FIRST_READING),
     "shelf-want": ("shelf", FIRST_WANT),
-    "shelf-filter": ("shelf", "document.querySelector('[data-test=shelf-filter-read]').click()"),
-    "shelf-toast": ("shelf", "document.querySelector('[data-test=shelf-remove-2]').click()"),
+    "shelf-filter": ("shelf", PRACTICE + "document.querySelector('[data-test=shelf-filter-read]').click()"),
+    "shelf-toast": ("shelf", PRACTICE + "document.querySelector('[data-test=shelf-remove-2]').click()"),
     "find-own-empty": ("shelf", OWN + "; location.hash = '#find'"),
     # D43: a holds page brought in, then an empty one: the "No longer on hold" list.
     "shelf-own-unheld": ("shelf", OWN + "; " + HOLDS_TWICE),

@@ -1,0 +1,178 @@
+'use strict';
+// The matchmakers' arithmetic: why this book, what it is like in one line, and a path between two books.
+// Pure, like core/score.js: no page, no clock, no network, and the same shelf always gives the same answer.
+//
+//   Nextbook.match.because(work, entries, facets) -> {entry, text} or null   the book you liked that explains it best
+//   Nextbook.match.both(a, b, facets)             -> 'Both are quiet, and both are about memory.' or ''
+//   Nextbook.match.like(work, facets)             -> 'A quiet, strange novel about memory. It moves slowly.'
+//   Nextbook.match.vary(works, entries, n)        -> n works, best first, no two too alike
+//   Nextbook.match.path(from, to, works)          -> [work, work] or []      two steps on the way, easier first
+//   Nextbook.match.effort(work)                   -> a number: long, slow and old books ask for more
+//   Nextbook.match.facetsFrom(subjects, facets)   -> our facets for a book that came with somebody else's subjects
+//
+// An entry here is a shelf entry with `work` set, to the list's work or to what a search brought back.
+(function (window) {
+  var Nextbook = window.Nextbook = window.Nextbook || {};
+
+  function list(v) { return Array.isArray(v) ? v : []; }
+  function kind(f) { return String(f).split(':')[0]; }
+  function slug(f) { return String(f).slice(String(f).indexOf(':') + 1).replace(/-/g, ' '); }
+  function only(fs, k) { return fs.filter(function (f) { return kind(f) === k; }); }
+  function label(f, facets) { return facets && facets[f] && facets[f].label ? facets[f].label : slug(f); }
+  function and(words) {
+    return words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
+  }
+
+  // Rare first: "about beekeeping" says more than "about family".
+  function rarest(fs, facets) {
+    function n(f) { return (facets && facets[f] && facets[f].works) || 0; }
+    return fs.slice().sort(function (a, b) { return n(a) - n(b) || (a < b ? -1 : 1); });
+  }
+
+  function both(a, b, facets) {
+    var shared = Nextbook.similar(a, b).shared;
+    var moods = only(shared, 'mood').slice(0, 2).map(slug);
+    var topics = rarest(only(shared, 'topic'), facets).slice(0, 2).map(function (f) { return label(f, facets); });
+    var out = [];
+    if (moods.length) out.push('both are ' + and(moods));
+    if (topics.length) out.push('both are about ' + and(topics));
+    if (!out.length) {
+      var genres = rarest(only(shared, 'genre'), facets);
+      if (genres.length) out.push('both come under ' + label(genres[0], facets));
+    }
+    if (!out.length) return '';
+    var text = out.join(', and ');
+    return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+  }
+
+  function warm(entries) {
+    return list(entries).filter(function (e) { return e && e.work && Nextbook.weightOf(e) > 0; });
+  }
+
+  function because(work, entries, facets) {
+    var best = null, bestScore = 0;
+    warm(entries).forEach(function (e) {
+      var sameAuthor = !!e.work.authorKey && e.work.authorKey === work.authorKey;
+      var s = Nextbook.similar(work, e.work).score * (0.8 + Nextbook.weightOf(e) / 10) + (sameAuthor ? 0.5 : 0);
+      if (s > bestScore) { bestScore = s; best = { entry: e, sameAuthor: sameAuthor }; }
+    });
+    if (!best) return null;
+    var text = both(work, best.entry.work, facets);
+    if (best.sameAuthor) text = 'Same author.' + (text ? ' ' + text : '');
+    return text ? { entry: best.entry, text: text } : null;
+  }
+
+  // The word for the thing itself. The first that fits: what it is, before what it is about.
+  var NOUNS = [['comics', 'comic'], ['picture-book', 'picture book'], ['poetry', 'book of poems'],
+    ['short-stories', 'book of short stories'], ['essays', 'book of essays'], ['plays', 'play'], ['memoir', 'memoir'],
+    ['biography', 'life story'], ['food', 'food book'], ['mystery', 'mystery'], ['thriller', 'thriller'],
+    ['horror', 'horror story'], ['romance', 'romance'], ['fantasy', 'fantasy'], ['historical', 'historical novel']];
+
+  function noun(work) {
+    var fs = Nextbook.workFacets(work);
+    for (var i = 0; i < NOUNS.length; i++) if (fs.indexOf('genre:' + NOUNS[i][0]) !== -1) return NOUNS[i][1];
+    if (fs.indexOf('section:science-fiction') !== -1) return 'science fiction story';
+    if (work.contentType === 'NONFICTION') return 'nonfiction book';
+    if (work.contentType !== 'FICTION') return 'book';
+    return work.audience === 'JUVENILE' ? 'children\u2019s story' : work.audience === 'TEEN' ? 'teen novel' : 'novel';
+  }
+
+  var PACE = { slow: 'It moves slowly.', steady: 'It moves at a steady pace.', fast: 'It moves fast.' };
+
+  function like(work, facets) {
+    var fs = Nextbook.workFacets(work);
+    var name = noun(work);
+    var moods = only(fs, 'mood').map(slug).slice(0, 2);
+    var topics = rarest(only(fs, 'topic'), facets).slice(0, 3).map(function (f) { return label(f, facets); });
+    if (!moods.length && !topics.length) return '';
+    var head = (moods.length ? moods.join(', ') + ' ' : '') + name;
+    var pace = only(fs, 'pace').map(slug)[0];
+    return (/^[aeiou]/.test(head) ? 'An ' : 'A ') + head + (topics.length ? ' about ' + and(topics) : '') + '.' +
+      (PACE[pace] ? ' ' + PACE[pace] : '');
+  }
+
+  // Best first, but each next book also loses for being too close to one already chosen.
+  // Two at most come from writers the person already has: "More by them" is the way to ask for those.
+  function vary(works, entries, n) {
+    var known = {}, fromKnown = 0;
+    list(entries).forEach(function (e) { if (e && e.work && e.work.authorKey) known[e.work.authorKey] = true; });
+    var left = list(works).map(function (w, i) { return { w: w, base: 1 - i / (list(works).length || 1) }; });
+    var out = [];
+    while (left.length && out.length < n) {
+      var best = 0, bestScore = -Infinity;
+      left.forEach(function (x, i) {
+        var near = known[x.w.authorKey] && fromKnown >= 2 ? 2 : 0;
+        out.forEach(function (o) { near = Math.max(near, Nextbook.similar(o, x.w).score); });
+        var s = x.base - near;
+        if (s > bestScore) { bestScore = s; best = i; }
+      });
+      var got = left.splice(best, 1)[0].w;
+      if (known[got.authorKey]) fromKnown += 1;
+      out.push(got);
+    }
+    return out;
+  }
+
+  function effort(work) {
+    var fs = Nextbook.workFacets(work);
+    var pace = fs.indexOf('pace:slow') !== -1 ? 0.6 : fs.indexOf('pace:fast') !== -1 ? 0 : 0.3;
+    var year = Number(work.year) || 2000;
+    return (Number(work.pages) || 320) / 500 + pace + (year < 1900 ? 0.6 : year < 1950 ? 0.3 : 0);
+  }
+
+  // Two books between: each like its neighbours, and each asking a little more than the last. The path is only as good
+  // as its weakest step, so that is what is made largest.
+  function path(from, to, works) {
+    if (!from || !to) return [];
+    var sim = function (a, b) { return Nextbook.similar(a, b).score; };
+    var seen = {}, start = effort(from), end = effort(to);
+    [from, to].forEach(function (w) { seen[Nextbook.norm(w.title)] = true; });
+    var near = list(works).filter(function (w) {
+      return w && !seen[Nextbook.norm(w.title)] && !(Number(w.seriesNumber) > 1) && w.audience === (to.audience || 'ADULT');
+    }).map(function (w) { return { w: w, a: sim(from, w), b: sim(w, to), e: effort(w) }; })
+      .filter(function (x) { return x.a + x.b > 0; })
+      .sort(function (x, y) { return (y.a + y.b) - (x.a + x.b) || (x.w.id < y.w.id ? -1 : 1); }).slice(0, 90);
+    var best = null, bestScore = -Infinity;
+    near.forEach(function (x) {
+      near.forEach(function (y) {
+        if (x === y || (x.w.authorKey && x.w.authorKey === y.w.authorKey)) return;
+        var steps = [x.a, sim(x.w, y.w), y.b];
+        var back = Math.max(0, x.e - y.e) + Math.max(0, y.e - Math.max(end, start)) + Math.max(0, start - x.e) * 0.2;
+        var s = Math.min.apply(null, steps) + (steps[0] + steps[1] + steps[2]) * 0.1 - back * 0.5;
+        if (s > bestScore) { bestScore = s; best = [x.w, y.w]; }
+      });
+    });
+    return best || [];
+  }
+
+  // Another catalogue's subjects, read with our own words. Only words the list already has can come out, so a match is
+  // always one the rest of the app understands. The strongest few, by how many subjects say it.
+  var ALSO = { 'science fiction': ['genre:speculative', 'section:science-fiction'], detective: ['genre:mystery'],
+    murder: ['topic:crime', 'genre:mystery'], death: ['topic:grief'], autobiography: ['genre:memoir'],
+    'graphic novels': ['genre:comics'], cooking: ['genre:food'], magic: ['topic:magic', 'genre:fantasy'],
+    'historical fiction': ['genre:historical'], immigrants: ['topic:migration'], women: ['topic:gender'],
+    dystopias: ['genre:speculative', 'topic:power'], families: ['topic:family'], ecology: ['topic:nature'],
+    forests: ['topic:nature'], environment: ['topic:nature'], trees: ['topic:nature'] };
+
+  function facetsFrom(subjects, facets) {
+    var said = list(subjects).map(function (s) { return ' ' + Nextbook.norm(s) + ' '; }).filter(function (s) {
+      return !/ criticism | by one author | nyt | bestseller /.test(s);
+    });
+    var count = {};
+    function look(words, f) {
+      if (!facets || !facets[f]) return;
+      said.forEach(function (s) { if (s.indexOf(' ' + words + ' ') !== -1) count[f] = (count[f] || 0) + 1; });
+    }
+    Object.keys(facets || {}).forEach(function (f) {
+      if (kind(f) === 'topic' || kind(f) === 'genre') look(Nextbook.norm(slug(f)), f);
+    });
+    Object.keys(ALSO).forEach(function (w) { ALSO[w].forEach(function (f) { look(w, f); }); });
+    function top(k, n) {
+      return Object.keys(count).filter(function (f) { return kind(f) === k; })
+        .sort(function (a, b) { return count[b] - count[a] || (a < b ? -1 : 1); }).slice(0, n);
+    }
+    return top('genre', 3).concat(top('topic', 5), top('section', 1));
+  }
+
+  Nextbook.match = { because: because, both: both, like: like, vary: vary, path: path, effort: effort, facetsFrom: facetsFrom, and: and };
+})(window);

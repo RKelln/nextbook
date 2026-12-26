@@ -19,6 +19,7 @@
 //   var store = Nextbook.store.open(storage);
 //   store.persistent        true when this browser is really saving
 //   store.which()           'own' or 'practice' (practice is the default)
+//   store.chosen()          true once a shelf was ever chosen in this browser
 //   store.use(name)         switch, returning the shelf now in use. The choice is written to
 //                           nextbook-which-v1, so the next visit opens on that shelf; use('own')
 //                           is refused in a workshop copy, which leaves 'practice' and says so
@@ -330,6 +331,7 @@
     }
 
     function which() { return chosen; }
+    function everChosen() { var v = readRaw(WHICH); return v === 'own' || v === 'practice'; }
 
     function use(name) {
       var wanted = String(name === null || name === undefined ? '' : name);
@@ -569,6 +571,7 @@
 
     var api = {
       which: which,
+      chosen: everChosen,
       use: use,
       shelf: shelf,
       own: own,

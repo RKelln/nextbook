@@ -5,14 +5,15 @@ task names.
 
 ## What you are building
 
-A small web app that helps one person decide what to read next from their public library's catalogue, then links them
-to the library's own page for the book. It runs from a folder in a browser, with no install and no server, and works
-fully offline. Its one optional network use is the events screen's "latest events" button (rule 7).
+A small web app that helps one person find the next book they will, with luck, love, then links them to the library's own
+page for it. It offers many ways to find one, called **matchmakers** on the page (D48). It runs from a folder in a browser,
+with no install and no server, and works offline. Its two network uses are in rule 7.
+
+`main` is the finished app. The copy used in workshops is the tag `workshop-2026` (D47).
 
 The app has a **finished foundation** (the shelf, the data, the scoring core, the reason sentences, the model seam, the
-links) and a **slot for modes**. A mode is one file that chooses up to six books and says why. The repo ships one
-example mode on purpose and leaves the menu of modes as written briefs in `docs/modes/`, so that people write them —
-a workshop is one way to do that, not a requirement. The menu is documentation for people and agents, not part of the app. Reference builds live in `reference/`.
+links), the **matchmaker screens** (`core/finder.js`), and a **slot for modes**. A mode is one file that chooses up to six books and says why. The repo ships one
+example mode and written briefs for more in `docs/modes/`. The menu is documentation for people and agents, not part of the app. Reference builds live in `reference/`.
 
 ## Rules that come from the project, not from taste
 
@@ -23,7 +24,8 @@ When two conflict, the earlier one wins.
    copy, and reading it exposes the contents to the AI. Give the same notice before inbox writes.
    The ordinary app and its copy/paste prompts keep the protections below. No accounts, no remote shelf storage, no analytics, no telemetry. A
    model prompt carries the candidates' own titles and facet words — public catalogue data — and the shelf only as
-   numbers (`seam.shelfSummary`, D46): never a title, an author or a series name from the person's shelf. A candidate
+   numbers (`seam.shelfSummary`, D46), with one exception, the "Ask your AI" screen (D50, D51): it shows the person the
+   titles it would carry, lets them untick any, and does nothing until they press Copy. Everywhere else: never a title, an author or a series name from the person's shelf. A candidate
    that is on the shelf is left out of the prompt before it is built, and the box says how many it left out. A prompt
    is never built from a reason sentence, which may name one, and a mode's question that names one is refused.
 2. **Never read NoveList with code.** The record page's "You may also like" is licensed to the library. Link to the
@@ -40,30 +42,35 @@ When two conflict, the earlier one wins.
    list) before display. Anything it invents is dropped and named. Titles, authors, dates and links never come from a
    model.
 6. **Every suggestion carries a reason in words** that names the evidence. A pick with no sentence is a bug, and the
-   contract check fails it.
-7. **The app works offline from a folder**, and says in a plain sentence when it cannot do something. One network use
-   is allowed, and exactly this one: the events screen can ask the library's events service for the latest list.
-   `app/core/net.js` is the only network code in the app. It makes GET requests, over https, to the one host named in
-   the library's settings (`library.events` in the slice), with no cookies and no redirects, a time limit and a size
-   cap, and it sends nothing about the person or their books. It runs only after the person pressed the button on the
+   contract check fails it. Words written by an AI are labelled as such, with a way to say they are wrong.
+7. **The app works offline from a folder**, and says in a plain sentence when it cannot do something. Two network uses
+   are allowed, and exactly these. **The book catalogue** (D52), named in `data/services.json`: a search for the words a
+   person typed, when they press the button, and cover pictures by number. The first visit says so beside the box, nothing
+   is asked before they type, and "Work without it" turns both off. **The events list**: the events screen can ask the library's events service for the latest list.
+   `app/core/net.js` is the only network code in the app. It makes GET requests, over https, to the hosts named in
+   data (`library.events` in the slice, and `data/services.json`), with no cookies and no redirects, a time limit and a size
+   cap, and it sends nothing about the person. The events request runs only after the person pressed the button on the
    events screen, the choice is remembered in their browser with a way to turn it off, and a workshop copy never shows
    the button and never fetches. A mode is told not to reach it: the contract check fails a mode that names the network
    module, the person's travel times or the browser's other ways out (`fetch`, `navigator`, `Image`, `sendBeacon`,
    `globalThis`...). That check is a lint on honest code, not a sandbox. The one-file build carries a policy that lets the page connect
-   to that host and nothing else. A different host, a POST, a second module that fetches, or a request that
+   to those hosts and nothing else. A different host, a POST, a second module that fetches, or a request that
    carries shelf data is a change to this rule, and needs a decision in `docs/DECISIONS.md` first.
 
 ## How the code is laid out
 
 ```
 app/                    the app. Open app/index.html in a browser. Nothing to install.
-  core/                 the foundation: shelf, data, scoring, reasons, links, contract, model seam, the
+  font.css              the one font, inside the file (SIL OFL, app/FONT-LICENSE.txt)
+  core/                 finder.js is the matchmaker screens, match.js and friend.js their arithmetic and the AI prompt.
+                        The foundation: shelf, data, scoring, reasons, links, contract, model seam, the
                         three-way merge, the CSV readers, the shelf-page reader, the inbox, the shell
   modes/                one file per mode, plus its check. list.js says which load. Nothing else.
   data/                 generated .js wrappers of data/*.json. Never edit by hand. workshop.js and
                         inbox.js are one machine's flag and one machine's message: gitignored, never packed
   PLAN.md               the empty plan a mode is written against (CONTRACT.md section 5, rule 8)
-data/                   the canonical data: slice.json, tags.json, practice.json, events.json, pack/books.json,
+data/                   the canonical data: slice.json, starter.json (the big list), services.json (outside addresses),
+                        tags.json, practice.json, events.json, pack/books.json,
                         and a schema for each
 adapters/bibliocommons/ the only code that knows the library's platform (BiblioCommons). Which library is one
                         file in libraries/ (tpl.json: subdomain, name, timezone, slice queries)
@@ -165,14 +172,12 @@ Text from the catalogue, a model, an imported file or a person is shown as text.
 
 ## What not to do
 
-- Do not add a dependency, a bundler, a framework or a network call to the app. The one exception is `core/net.js`'s
-  events request (rule 7); do not widen it. Library-specific addresses and ids live in data (`library.events`), never in
+- Do not add a dependency, a bundler, a framework or a network call to the app. The exceptions are `core/net.js`'s
+  two (rule 7); do not widen them. Library-specific addresses and ids live in data (`library.events`), never in
   `app/` code. Travel-time files (`data/distance-map.json`, `app/data/distance.js`) are one person's: never commit them,
   never pack them into a build, never paste them anywhere.
 - Do not edit `app/data/*.js` by hand; regenerate it from `data/*.json` with `python3 tools/gen_data.py`.
 - Do not put workshop arrangements (dates, rooms, people, the session plan) in this repo. `docs/WORKSHOP.md` states the
   boundary.
-- Do not add a mode from the menu (`docs/modes/`) to `app/modes/` in this repository's own `main`. Those briefs stay
-  unbuilt there so the next reader can write them; the reference builds in `reference/modes/` are finished examples,
-  there to be read. **In a person's own copy or fork, building a mode is the point.** When they ask for one, build it
-  (the `new-mode` skill is the recipe), and never copy a reference build in as the answer.
+- Do not copy a build from `reference/modes/` in as the answer when a person asks for a mode of their own. Build it with them
+  (the `new-mode` skill is the recipe).

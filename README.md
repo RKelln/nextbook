@@ -1,10 +1,12 @@
-# nextbook
+# Nextbook
 
-A small app that helps one person decide what to read next from their **public library's catalogue**, then sends them
-to the library's own page to borrow it.
+A matchmaker for you and your next book. Name three books you've read, choose how you want to find the next one (a blind
+date, this or that, a path to a hard book, six picks with reasons, or your own AI), and borrow it from your **public
+library**.
 
 **Use it now:** [nextbook.ryankelln.com](https://nextbook.ryankelln.com). Nothing to sign up for. Your books are saved
-in that browser and go nowhere else.
+in that browser. It contacts [Open Library](https://openlibrary.org) for covers and for titles you look up, and you can
+turn that off. Your list goes to an AI only if you copy it there yourself.
 
 It runs from a folder in a browser. No install, no server, no account, no tracking, and it works offline. A person's reading
 history stays in their browser by default. An optional local agent connection is described below.

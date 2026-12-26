@@ -1,0 +1,174 @@
+'use strict';
+// The matchmaker screens in a small DOM: the first visit, the promises about what is sent, and the answer coming back.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { root } = require('./_load.js');
+const { createDocument, byTest, withPrefix } = require('./fakedom.js');
+
+const CORE = ['base', 'slice', 'score', 'reason', 'links', 'contract', 'seam', 'friend', 'match', 'store', 'net', 'finder'];
+const source = {};
+const code = (rel) => (source[rel] = source[rel] || new vm.Script(fs.readFileSync(path.join(root, rel), 'utf8'), { filename: rel }));
+
+function memory(start) {
+  const map = new Map(Object.entries(start || {}));
+  return { map, getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => { map.set(k, String(v)); }, removeItem: (k) => { map.delete(k); } };
+}
+function open(opts) {
+  const o = opts || {};
+  const doc = createDocument();
+  const app = doc.createElement('main');
+  app.setAttribute('id', 'app');
+  doc.body.appendChild(app);
+  const window = { console, setTimeout, clearTimeout, document: doc, location: { hash: o.hash || '' }, addEventListener() {}, scrollTo() {},
+    localStorage: o.storage || memory(), fetch: o.fetch || (() => { throw new Error('no request was expected'); }),
+    navigator: { clipboard: { writeText: (t) => { window.copied = t; return Promise.resolve(); } } } };
+  window.window = window;
+  const ctx = vm.createContext(window);
+  CORE.forEach((n) => code('app/core/' + n + '.js').runInContext(ctx));
+  ['slice', 'tags', 'practice', 'starter', 'services'].forEach((n) => code('app/data/' + n + '.js').runInContext(ctx));
+  if (o.workshop) window.Nextbook.data.put('workshop', { workshop: true });
+  code('app/core/shell.js').runInContext(ctx);
+  const T = (name) => { const el = byTest(doc, name); assert.ok(el, 'nothing on the page is called ' + name); return el; };
+  const type = (name, value) => { const el = T(name); el.value = value; el.dispatch('input', { target: el, preventDefault() {} }); };
+  return { window, nb: window.Nextbook, doc, app, T, type, has: (name) => !!byTest(doc, name), text: () => app.textContent };
+}
+function threeBooks(page) {
+  [['station eleven', 'loved'], ['left hand of darkness', 'loved'], ['braiding sweetgrass', 'liked']].forEach(([q, r]) => {
+    page.type('start-search', q);
+    page.T('start-add-1-' + r).click();
+  });
+}
+const settle = () => new Promise((r) => setTimeout(r, 5));
+
+test('F1: a first visit opens on the person\'s own empty shelf and asks for three books; the third does not whisk it away', () => {
+  const page = open();
+  assert.match(page.text(), /Name three books/);
+  assert.match(page.T('start-count').textContent, /Add three books/);
+  threeBooks(page);
+  assert.match(page.text(), /Name three books/);
+  page.T('start-go').click();
+  assert.match(page.text(), /How do you want to find it\?/);
+  const saved = JSON.parse(page.window.localStorage.getItem('nextbook-own-v1')).entries;
+  assert.deepStrictEqual(saved.map((e) => [e.title, e.state, e.rating]),
+    [['Station Eleven', 'read', 'loved'], ['The Left Hand of Darkness', 'read', 'loved'], ['Braiding Sweetgrass', 'read', 'liked']]);
+});
+
+test('F2: someone who chose the practice shelf before still opens on it', () => {
+  const page = open({ storage: memory({ 'nextbook-which-v1': '"practice"' }) });
+  assert.match(page.text(), /How do you want to find it\?/);
+  assert.ok(page.has('home-practice'));
+});
+
+test('F3: typing asks nobody; the button asks Open Library for those words only; an unknown book comes back with subjects', async () => {
+  const asked = [];
+  const docs = [{ key: '/works/OL1W', title: 'A Quite Unknown Book', author_name: ['A. Writer'], first_publish_year: 1999, cover_i: 12, subject: ['Friendship', 'Fiction'] },
+    { key: 'javascript:x', title: 'Bad key' }];
+  const page = open({ fetch: (url, init) => { asked.push({ url, init }); return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ docs })) }); } });
+  page.type('start-search', 'quite unknown book');
+  assert.strictEqual(asked.length, 0);
+  page.T('start-wider').click();
+  await settle(); await settle();
+  assert.strictEqual(asked.length, 1);
+  assert.match(asked[0].url, /^https:\/\/openlibrary\.org\/search\.json\?q=quite%20unknown%20book&/);
+  assert.strictEqual(asked[0].init.credentials, 'omit');
+  assert.ok(!/Bad key/.test(page.text()));
+  page.T('start-add-1-loved').click();
+  const e = JSON.parse(page.window.localStorage.getItem('nextbook-own-v1')).entries[0];
+  assert.strictEqual(e.book.title, 'A Quite Unknown Book');
+  assert.ok(e.book.facets.includes('topic:friendship'));
+});
+
+test('F4: "Work without it" means no covers and no search, and it is remembered', () => {
+  const page = open();
+  page.T('start-books').click();
+  assert.strictEqual(page.nb.net.books.on(), false);
+  page.type('start-search', 'station eleven');
+  assert.ok(!page.has('start-wider'));
+  assert.strictEqual(page.nb.net.books.cover(123), null);
+  assert.strictEqual(open({ storage: page.window.localStorage }).nb.net.books.on(), false);
+});
+
+test('F5: a workshop copy opens on the practice shelf and contacts nobody', () => {
+  const page = open({ workshop: true });
+  assert.match(page.text(), /How do you want to find it\?/);
+  assert.strictEqual(page.nb.net.books.on(), false);
+  assert.ok(!page.has('home-own') && !page.has('foot-practice'));
+});
+
+test('F6: a wrapped book is nowhere on the page or in the address until it is unwrapped', () => {
+  const page = open();
+  threeBooks(page); page.T('start-go').click();
+  page.T('home-blind').click();
+  const before = page.text();
+  const attributes = page.doc.querySelectorAll('[data-test]').map((e) => JSON.stringify(e.attributes)).join(' ');
+  page.T('blind-open').click();
+  const title = page.doc.getElementById('nb-f-title').textContent;
+  assert.ok(title && !before.includes(title) && !attributes.includes(title), title);
+  assert.strictEqual(page.window.location.hash, '#blind');
+});
+
+test('F7: what the page says will be sent is what is sent; an unticked book is left out', async () => {
+  const page = open();
+  threeBooks(page); page.T('start-go').click();
+  page.T('home-ask').click();
+  assert.match(page.T('ask-sent').textContent, /Station Eleven loved/);
+  const box = page.T('ask-send-1');
+  box.checked = false;
+  box.dispatch('change', { target: box });
+  page.T('ask-copy').click();
+  await settle();
+  assert.ok(!/Station Eleven/.test(page.window.copied));
+  assert.match(page.window.copied, /The Left Hand of Darkness by Ursula K\. Le Guin: loved/);
+  assert.strictEqual(page.window.copied, page.T('ask-prompt').value || page.T('ask-prompt').textContent);
+});
+
+test('F8: an answer becomes picks and a note, spoilers stay shut, and "This is wrong" takes it away', async () => {
+  const page = open();
+  threeBooks(page); page.T('start-go').click();
+  page.T('home-ask').click();
+  page.T('ask-copy').click();
+  await settle();
+  const asked = JSON.parse(page.window.localStorage.getItem('nextbook-finder-v1:own')).asked.ids;
+  const answer = page.T('ask-answer');
+  answer.value = 'no idea';
+  page.T('ask-read').click();
+  assert.ok(page.has('ask-error'));
+  const again = page.T('ask-answer');
+  again.value = JSON.stringify([{ id: asked[0], from: 'Station Eleven', why: 'Both wander.', like: 'A calm one.', skip: 'Skip it if you hurry.', heavy: ['grief'], spoil: 'They all go home.' }, { id: 'made-up', why: 'x' }]);
+  page.T('ask-read').click();
+  assert.match(page.text(), /Your AI picked 1 book\. Left out: made-up/);
+  assert.match(page.T('pick-card-ai-1').textContent, /Because you loved Station Eleven\. Both wander\.Written by AI/);
+  page.T('pick-open-ai-1').click();
+  assert.match(page.T('book-spoil').textContent, /They all go home/);
+  assert.strictEqual(page.T('book-spoil').getAttribute('open'), null);
+  assert.strictEqual(page.T('book-heavy').getAttribute('open'), null);
+  page.T('book-wrong').click();
+  assert.ok(!/Both wander/.test(page.text()));
+});
+
+test('F9: This or that ends on a book the person chose, and "neither" five times ends kindly', () => {
+  const page = open();
+  threeBooks(page); page.T('start-go').click();
+  page.T('home-pair').click();
+  let last = '';
+  for (let i = 0; i < 5; i++) { last = page.T('pair-b').childNodes[1].textContent; page.T('pair-b').click(); }
+  assert.ok(page.text().includes('You landed on ' + last), last);
+  page.T('pair-again').click();
+  for (let i = 0; i < 5; i++) page.T('pair-neither').click();
+  assert.match(page.text(), /No winner this time/);
+});
+
+test('F10: every way works for a shelf of only typed-in books, and a strange address is a plain sentence', () => {
+  const storage = memory({ 'nextbook-which-v1': '"own"', 'nextbook-own-v1': JSON.stringify({ schema: 'nextbook/shelf-1',
+    entries: ['One', 'Two', 'Three'].map((t) => ({ key: 't:' + t, title: 'Unheard ' + t, author: '', state: 'read', rating: 'loved', updated: '2026-01-01' })) }) });
+  ['home', 'pick', 'blind', 'pair', 'path', 'ask', 'start', 'shelf'].forEach((r) => {
+    const page = open({ storage, hash: '#' + r });
+    assert.ok(page.text().length > 100, r);
+    assert.ok(!/undefined|\[object|NaN/.test(page.text()), r);
+  });
+  ['#book/nothing', '#book/%E0%A4%A', '#ask/nothing'].forEach((hash) => assert.ok(open({ storage, hash }).text().length > 100, hash));
+  assert.ok(withPrefix(open({ storage, hash: '#pick' }).doc, 'pick-card-').length >= 6);
+});

@@ -45,7 +45,8 @@ WORKSHOP_DATA = "data/workshop.js"  # the folder's workshop flag; never packed (
 INBOX_DATA = "data/inbox.js"        # one machine's message from a helper; never packed
 DISTANCE_DATA = "data/distance.js"  # one person's travel times from one start point; never packed
 # Files in data/ that belong to one person's machine and are never copied into the starter either.
-FULL_LIST = ("starter.json", "starter.schema.json")   # the big list; a workshop folder stays on the small one
+# The big list and the outside addresses: a workshop folder stays on the small list and contacts nobody.
+FULL_LIST = ("starter.json", "starter.schema.json", "services.json", "services.schema.json")
 PERSONAL_DATA = ("distance-map.json", "distance-transit-cache.json", "found.json")
 # Commands and skills for tools the starter does not carry, so it never points at a missing file.
 NOT_IN_STARTER = ("distance-map",)
@@ -289,13 +290,13 @@ def sha256_token(text):
     return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode("ascii") + "'"
 
 
-def make_csp(hashes, connect_origin, editable=False):
+def make_csp(hashes, connect_origin, editable=False, image_hosts=()):
     """The page's Content-Security-Policy. Search Desk's pattern (MIT, same author).
 
     Every inline script is allowed by its hash and nothing else may run, so the browser itself
-    refuses any code that was not packed. The page may connect to one origin, the library's events
-    service named in the slice, and to nothing else; no events service in the data gives 'none'.
-    No frames, no images from the network, no base tag, no form that leaves the page.
+    refuses any code that was not packed. `connect_origin` is the library's events service named in
+    the slice and, when data/services.json is packed, the book catalogue; with neither it is 'none'.
+    Pictures come from that catalogue's cover hosts only. The one font is inside the stylesheet. No frames, no base tag, no form that leaves the page.
 
     A file built in a workshop folder is the person's to change by hand, or through a chat that only
     sees the one file, and a hash would blank the page at the first edit. So `editable` allows
@@ -304,8 +305,9 @@ def make_csp(hashes, connect_origin, editable=False):
         "default-src 'none'",
         "script-src " + ("'unsafe-inline'" if editable else " ".join(hashes)),
         "style-src 'unsafe-inline'",
-        "img-src data:",
+        "img-src " + " ".join(["data:", *image_hosts]),
         "connect-src " + (connect_origin or "'none'"),
+        "font-src data:",
         "base-uri 'none'",
         "form-action 'none'",
     ]
@@ -322,6 +324,16 @@ def events_origin(slice_body):
     return m.group(1) if m else None
 
 
+def book_origins(services_body):
+    """(the catalogue's search origin, its cover hosts) from data/services.js; both must be plain https origins."""
+    books = json.loads(services_body)["books"]
+    m = re.match(r"^(https://[A-Za-z0-9.-]+)/", books["search"])
+    hosts = [h for h in books["coverHosts"] if re.fullmatch(r"https://(\*\.)?[A-Za-z0-9.-]+", h)]
+    if not m or len(hosts) != len(books["coverHosts"]):
+        raise BuildError("data/services.js names an address that is not a plain https one")
+    return m.group(1), hosts
+
+
 def attr_escape(text):
     return text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
 
@@ -332,7 +344,8 @@ def assemble(template, read, demo_modes=None):
     clean = normalise(strip_comments(template))
     check_refs(clean)
     scripts, blocks, notes = [], [], []
-    connect = []                      # the events origin, found in the slice's data block
+    connect = []                      # the origins found in the data blocks
+    images = []
     listed = parse_mode_ids(read(APP / "modes" / "list.js"))
     extra = [i for i in demo_mode_ids(demo_modes) if i not in listed] if demo_modes else []
 
@@ -370,6 +383,10 @@ def assemble(template, read, demo_modes=None):
             blocks.append(name)
             if name == "slice":
                 connect.append(events_origin(body))
+            if name == "services":
+                search, hosts = book_origins(body)
+                connect.append(search)
+                images.extend(hosts)
             return json_block(name, body)
         if not path.is_file():
             raise BuildError("app/index.html loads " + src + ", which is not in app/")
@@ -404,8 +421,8 @@ def assemble(template, read, demo_modes=None):
               else "<!-- nextbook, one file. Built by tools/build.py: edit app/, never this file. -->")
     if "<meta charset" not in body:
         raise BuildError("app/index.html needs a <meta charset> in its head")
-    origin = connect[0] if connect else None
-    csp = make_csp([sha256_token(s) for s in scripts], origin, editable)
+    origin = " ".join(c for c in connect if c) or None
+    csp = make_csp([sha256_token(s) for s in scripts], origin, editable, images)
     meta = '<meta http-equiv="Content-Security-Policy" content="' + attr_escape(csp) + '">\n'
     body = re.sub(r"(<meta charset[^>]*>\s*)", lambda m: m.group(1) + marker + "\n" + meta, body, count=1)
     info = {"scripts": len(scripts), "blocks": blocks, "notes": notes,
@@ -577,6 +594,8 @@ MIT. See `LICENSE`.
 STARTER_FILES = (
     "app/index.html",
     "app/nextbook.css",
+    "app/font.css",
+    "app/FONT-LICENSE.txt",
     "docs/CONTRACT.md",
     "tools/check-mode.js",
     "tools/check.sh",

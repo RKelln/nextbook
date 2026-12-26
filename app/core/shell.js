@@ -6,6 +6,7 @@
 //   #find      Suggestions: the ways of choosing books in this copy
 //   #pile      the books the modes can pick from (not on the shelf), with a filter
 //   #selftest  what this copy has, and the app's own checks run in the browser
+//   the rest   the matchmaker screens (core/finder.js), when that file is loaded; #home is then the first screen
 //
 // Every element is built with Nextbook.h, so catalogue text, an imported file and a typed
 // title are only ever text (AGENTS.md, "Safe by construction"). Every user-facing word is in
@@ -141,19 +142,31 @@
   // plain sentence instead of quietly landing on #shelf. The tab itself is drawn only when the
   // snapshot is there (see navBar).
   var ROUTES = ['shelf', 'find', 'pile', 'events', 'selftest'];
+  var screens = Nextbook.screens || null;
+  var FIRST = screens ? screens.first : 'shelf';
+  if (screens) ROUTES = ROUTES.concat(screens.routes);
+
+  function hashText() {
+    try { return String(window.location.hash || '').replace(/^#/, ''); } catch (e) { return ''; }
+  }
 
   function routeName() {
-    var raw = '';
-    try { raw = String(window.location.hash || ''); } catch (e) { raw = ''; }
-    var name = raw.replace(/^#/, '').split('?')[0].toLowerCase();
-    return ROUTES.indexOf(name) === -1 ? 'shelf' : name;
+    var name = hashText().split(/[?\/]/)[0].toLowerCase();
+    return ROUTES.indexOf(name) === -1 ? FIRST : name;
+  }
+
+  // The part after the first slash: #book/<id>. '' when there is none, or when it is not readable.
+  function routeArg() {
+    var at = hashText().indexOf('/');
+    if (at === -1) return '';
+    try { return decodeURIComponent(hashText().slice(at + 1)); } catch (e) { return ''; }
   }
 
   function go(name) {
-    var route = ROUTES.indexOf(name) === -1 ? 'shelf' : name;
+    var route = ROUTES.indexOf(String(name).split('/')[0]) === -1 ? FIRST : name;
     try {
       window.location.hash = '#' + route;
-      if (routeName() === route) render();
+      if (routeName() === String(route).split('/')[0]) render();
     } catch (e) {
       render();
     }
@@ -531,6 +544,8 @@
     var work = workFor(entry);
     var li = h('li', { class: 'nb-book', 'data-book': entry.key || '' });
     var head = h('div', { class: 'nb-book-head' });
+    var pictured = screens ? work || (isObj(entry.book) ? entry.book : null) : null;
+    if (pictured) head.appendChild(screens.rowCover(pictured, 'shelf-open-' + index, lent));
     head.appendChild(titleNode(work, entry, index));
     var line = byLine(work, entry);
     if (line) head.appendChild(p(line, 'nb-by'));
@@ -4014,11 +4029,14 @@
 
   function navBar(route) {
     var nav = h('nav', { class: 'nb-nav', 'aria-label': t('navLabel') });
-    var items = [['shelf', 'navShelf', 'nav-shelf'], ['find', 'navFind', 'nav-find'], ['pile', 'navPile', 'nav-pile']];
+    var items = screens ? [['home', 'navHome', 'nav-home'], ['shelf', 'navMine', 'nav-shelf']]
+      : [['shelf', 'navShelf', 'nav-shelf'], ['find', 'navFind', 'nav-find'], ['pile', 'navPile', 'nav-pile']];
+    // Every way of finding a book is under the one tab.
+    if (screens && (screens.routes.indexOf(route) !== -1 || route === 'find')) route = 'home';
     // The events tab is drawn only when the snapshot is there; a copy without one has no tab,
     // and #events still answers with a plain sentence.
     if (hasEvents()) items.push(['events', 'navEvents', 'nav-events']);
-    items.push(['selftest', 'navSelftest', 'nav-selftest']);
+    if (!screens) items.push(['selftest', 'navSelftest', 'nav-selftest']);
     items
       .forEach(function (item) {
         nav.appendChild(h('button', {
@@ -4032,14 +4050,50 @@
     return nav;
   }
 
+  // What the matchmaker screens may use. They draw; the shelf, the router and the note at the foot stay here.
+  var lent = {
+    store: function () { return state.store; },
+    pool: poolResult, workFor: workFor, entryOf: shelfEntryOf, linkFor: linkFor, bookFromWork: bookFromWork,
+    now: nowText, workshop: isWorkshop, render: render, go: go, clear: clear, p: p, button: button,
+    say: function (text) { state.message = text; state.messageAction = null; render(); },
+    copy: writeClipboard, select: selectTest, focus: refocus,
+    focusId: function (id) { var el = doc.getElementById(id); if (el && el.focus) el.focus(); },
+    find: function (test) {
+      var all = doc.querySelectorAll('[data-test]');
+      for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-test') === test) return all[i];
+      return null;
+    },
+    top: function () { try { window.scrollTo(0, 0); } catch (e) { /* no page to move */ } },
+    modes: function () {
+      return (Array.isArray(Nextbook.modes) ? Nextbook.modes : []).map(function (id) {
+        return has(Nextbook.modeDefs, id) ? { id: id, name: Nextbook.modeDefs[id].name || id, purpose: Nextbook.modeDefs[id].purpose || '' } : null;
+      }).filter(Boolean);
+    },
+    openMode: function (id) { loadMode(id); go('find'); }
+  };
+
+  // The tools a reader rarely needs, at the foot of every screen.
+  function footBar() {
+    return h('nav', { class: 'nb-footnav', 'aria-label': t('footLabel') },
+      [['pile', 'footPile'], ['selftest', 'footTest']].map(function (x) {
+        return button('foot-' + x[0], t(x[1]), function () { go(x[0]); }, 'nb-textlink');
+      }),
+      state.store && state.store.which() === 'own' && !isWorkshop() ? button('foot-practice', t('footPractice'), function () {
+        state.store.use('practice');
+        go('home');
+      }, 'nb-textlink') : null);
+  }
+
   function render() {
     if (!doc || typeof doc.getElementById !== 'function') return;
     var root = doc.getElementById('app');
     if (!root) return;
     var route = routeName();
-    if (state.route !== route) {
+    var place = route + '/' + routeArg();
+    var moved = state.route !== place;
+    if (moved) {
       // A note belongs to the screen that made it. Moving to another screen clears it.
-      state.route = route;
+      state.route = place;
       state.message = '';
       state.exportText = '';
     }
@@ -4077,12 +4131,19 @@
         }, '\u00d7')));
     }
 
-    if (route === 'shelf') root.appendChild(shelfView());
+    if (screens && screens.routes.indexOf(route) !== -1 && state.store) root.appendChild(screens.draw(route, routeArg(), lent));
+    else if (route === 'shelf') root.appendChild(shelfView());
     else if (route === 'pile') root.appendChild(pileView());
     else if (route === 'events') root.appendChild(eventsView());
     else if (route === 'selftest') root.appendChild(selfTestView());
     else root.appendChild(findView());
-    refocus(keepFocus);
+    if (screens) root.appendChild(footBar());
+    if (screens && moved && booted === 'drawn') {
+      // A new screen starts at its top, and a screen reader starts at its heading.
+      lent.top();
+      lent.focusId('nb-f-title');
+    } else refocus(keepFocus);
+    booted = 'drawn';
     showChosenMode();
   }
 
@@ -4131,19 +4192,19 @@
     var banner = practiceBanner();
     var onPractice = false;
     try { onPractice = state.store.which() === 'practice'; } catch (e) { onPractice = false; }
-    if (banner && !onPractice) sec.appendChild(banner);
+    if (banner && !onPractice && !screens) sec.appendChild(banner);
     var found = foundPanel();
     if (found) sec.appendChild(found);
 
     // Two columns where there is room (nextbook.css, "split"): the shelf itself, and beside it
     // the ways to put books on it and take it with you. One column, in this order, on a phone.
     var main = h('div', { class: 'nb-split-main' });
-    main.appendChild(h('h2', state.store.which() === 'own' ? t('shelfOwnHeading') : t('shelfPracticeHeading')));
+    main.appendChild(h('h2', state.store.which() === 'own' ? t(screens ? 'navMine' : 'shelfOwnHeading') : t('shelfPracticeHeading')));
     if (banner && onPractice) main.appendChild(banner);
     var entries = [];
     try { entries = state.store.shelf(); } catch (e) { entries = []; }
     main.appendChild(p(countLine(entries.length, 'shelfCountOne', 'shelfCount', { n: entries.length }), 'nb-count'));
-    var unshelvedShelf = unshelvedLine();
+    var unshelvedShelf = screens ? null : unshelvedLine();
     if (unshelvedShelf) main.appendChild(unshelvedShelf);
     main.appendChild(shelfList());
 
@@ -4347,6 +4408,8 @@
     if (!doc || typeof doc.getElementById !== 'function') return;
 
     try { state.store = Nextbook.store.open(); } catch (e) { state.store = null; }
+    // The finished app opens on the person's own books; the practice shelf is one press away.
+    if (screens && state.store && !state.store.chosen()) state.store.use('own');
     poolResult();
     // After the shelf is open, before the first draw: the helper's note lands in that one write
     // and the shelf screen says what came in.
@@ -4394,6 +4457,12 @@
 
   addStrings({
     // nav
+    navHome: 'Find a book',
+    navMine: 'My books',
+    footLabel: 'More',
+    footPile: 'Every book in this copy',
+    footTest: 'Check this copy',
+    footPractice: 'Try it with made-up books',
     navFind: 'Suggestions',
     navShelf: 'Shelf',
     navPile: 'Pile',

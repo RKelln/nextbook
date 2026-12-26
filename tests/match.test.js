@@ -1,0 +1,55 @@
+'use strict';
+// The matchmakers' arithmetic (core/match.js), on the real list.
+const test = require('node:test');
+const assert = require('node:assert');
+const { load } = require('./_load.js');
+const nb = load(['app/core/base.js', 'app/core/slice.js', 'app/core/score.js', 'app/core/friend.js', 'app/core/match.js',
+  'app/data/slice.js', 'app/data/tags.js', 'app/data/starter.js']);
+const pool = nb.pool.load();
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const work = (title) => pool.works.find((w) => w.title === title);
+const entry = (title, rating) => ({ title, rating, state: 'read', work: work(title) });
+const SHELF = [entry('Station Eleven', 'loved'), entry('The Left Hand of Darkness', 'loved'), entry('Braiding Sweetgrass', 'liked'), entry('Atomic Habits', 'not-for-me')];
+
+test('match: a reason names a book the person liked, and never one that was not for them', () => {
+  const r = nb.match.because(work('Sea of Tranquility'), SHELF, pool.facets);
+  assert.strictEqual(r.entry.title, 'Station Eleven');
+  assert.match(r.text, /^Same author\. Both are quiet/);
+  assert.strictEqual(nb.match.because(work('Sea of Tranquility'), [entry('Atomic Habits', 'not-for-me')], pool.facets), null);
+});
+
+test('match: nearly every book in the list can be described in one plain line without its title', () => {
+  const lines = pool.works.map((w) => [w, nb.match.like(w, pool.facets)]);
+  assert.ok(lines.filter((x) => !x[1]).length < pool.works.length * 0.02);
+  lines.filter((x) => x[1]).forEach(([w, text]) => {
+    assert.match(text, /^An? [^.]+\.( It moves[^.]+\.)?$/, w.title);
+    assert.ok(!/undefined|null|-/.test(text), w.title + ': ' + text);
+  });
+});
+
+test('match: six picks are six writers, at most two of them already on the shelf', () => {
+  const six = nb.match.vary(nb.friend.shortlist(SHELF, pool), SHELF, 6);
+  assert.strictEqual(new Set(six.map((w) => w.authorKey)).size, 6);
+  const mine = SHELF.map((e) => e.work.authorKey);
+  assert.ok(six.filter((w) => mine.includes(w.authorKey)).length <= 2);
+});
+
+test('match: a path has two new books between, asks no more than the goal, and is the same each time', () => {
+  const from = work('The Left Hand of Darkness'), to = work('North Woods');
+  const steps = nb.match.path(from, to, pool.works);
+  assert.strictEqual(steps.length, 2);
+  steps.forEach((w) => {
+    assert.ok(w.id !== from.id && w.id !== to.id);
+    assert.ok(nb.match.effort(w) <= nb.match.effort(to) + 0.15, w.title);
+    assert.ok(nb.match.both(from, w, pool.facets) || nb.match.both(w, to, pool.facets));
+  });
+  assert.deepStrictEqual(plain(nb.match.path(from, to, pool.works)).map((w) => w.id), plain(steps).map((w) => w.id));
+  assert.deepStrictEqual(plain(nb.match.path(null, to, pool.works)), []);
+});
+
+test('match: another catalogue\'s subjects become our own words only', () => {
+  const got = plain(nb.match.facetsFrom(['Science fiction', 'Fiction, science fiction, general', 'Friendship', 'Nonsense heading', 'History and criticism'], pool.facets));
+  assert.ok(got.includes('genre:speculative') && got.includes('topic:friendship'));
+  assert.ok(!got.includes('topic:history'), 'criticism is about books, not in them');
+  got.forEach((f) => assert.ok(pool.facets[f], f));
+});

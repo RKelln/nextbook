@@ -19,7 +19,7 @@ terminator in a JavaScript string literal and the script would not parse.
     python3 tools/gen_data.py            # write the files
     python3 tools/gen_data.py --check    # exit 1 if any file is missing or old
 
-Only the six names in `NAMES` are ever written, and only when their JSON
+Only the seven names in `NAMES` are ever written, and only when their JSON
 exists: `starter`, `found` and `events` are absent until a person finds books or the
 events snapshot is built, and that is not an error.
 """
@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-NAMES = ("slice", "tags", "practice", "starter", "found", "events")
+NAMES = ("slice", "tags", "practice", "starter", "services", "found", "events")
 
 # Built from pieces on purpose. Some edit tools turn a written backslash-u003c
 # into a literal "<" on the way to disk (AGENTS.md rule 7), and a literal would

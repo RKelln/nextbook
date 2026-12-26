@@ -625,3 +625,18 @@ by arithmetic and shows its own plain reason, but there are no friend's notes to
   names a book the person never mentioned.
 - `tools/starter/notes.py` stays as the way to write notes ahead of time, and `data/starter/trial/` has 106 of them for
   design work and tests. The app does not load them.
+
+## D52. Open Library for covers and titles, said beside the box (2026-12-25, the maintainer)
+
+The first visit asks for books the person has read, and no list holds them all. So the app may ask Open Library, a free
+catalogue, for the words they typed, and show its covers. This widens rule 7 from one network use to two.
+
+- Nothing is asked before the person types. The search runs only when they press its button; covers load for books on the
+  page. A sentence beside the box says that Open Library can see which books are asked for. "Work without it" turns both
+  off and is remembered. A cover that does not come is the title set in type.
+- `core/net.js` is still the only file that makes a request. The addresses are in `data/services.json`, which the one-file
+  build reads for its policy. Covers are stored at archive.org, so the policy names those hosts for pictures too.
+- A workshop folder does not carry `services.json`, so it contacts nobody new.
+- A book found this way is kept whole on the shelf entry (`book`), with its subjects read in the app's own words
+  (`match.facetsFrom`), so it counts toward the next match.
+- The app opens on the person's own shelf unless they chose the practice one before. A workshop copy is unchanged.
