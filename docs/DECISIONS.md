@@ -671,3 +671,20 @@ Both rank by the ordinary match and only narrow what is offered. "Something shor
 are a guess at 40 pages an hour. "Somewhere I never go" offers the parts of the library with none of the person's books,
 starting with the book there closest to what they like. For a shelf of children's or teen books, which all live in one
 place, the kinds of book stand in for the parts of the library.
+
+## D57. Argue with me, and Start easy, go deep (2026-12-25, the maintainer)
+
+"Argue with me" sets one book the person liked against one about the same thing in the opposite mood, or true where theirs
+was made up, and says the difference in a line. Only moods that pull against each other count. It never argues from a book
+that was not for them, and it says nothing about anybody's politics. "Start easy, go deep" lines up four books on one
+subject, one from each quarter of the books on it by length, pace and age, and says that the order is a guess.
+
+## D58. The hosted copy can be installed and opens with no connection (2026-12-25, the maintainer)
+
+`tools/build.py --site` writes the page with a manifest, icons and a service worker. The worker asks for the page fresh each
+time and uses the kept copy only when the site does not answer in four seconds, so nobody is stuck on an old version. It
+touches nothing from any other host. The one file, the folder and a workshop copy have none of this. The offer to install is
+a quiet link at the foot of the page, never a pop-up. On an iPhone it says how, and warns that the new copy may start empty.
+
+A browser can lose what it keeps, and Safari may clear a site that is not used for a week. So from ten books on, My books
+has one line offering to save a copy, gone once it is done, back after 90 days.

@@ -1,7 +1,7 @@
 # Nextbook
 
 A matchmaker for you and your next book. Name three books you've read, choose how you want to find the next one (a blind
-date, this or that, a path to a hard book, something short, a shelf you never visit, six picks with reasons, or your own AI), and borrow it from your **public
+date, this or that, a path to a hard book, something short, a shelf you never visit, an argument, four steps into a subject, six picks with reasons, or your own AI), and borrow it from your **public
 library**.
 
 **Use it now:** [nextbook.ryankelln.com](https://nextbook.ryankelln.com). Nothing to sign up for. Your books are saved
@@ -23,6 +23,7 @@ and the tools work on their own, for anyone with a library card and a browser.
 | Proof it works | `app/index.html#selftest` — runs the checks in the page and names what failed |
 | Live reload while editing | `python3 tools/serve.py` — prints a local address and refreshes on save |
 | One file to carry or host | `python3 tools/build.py` → `dist/nextbook.html` |
+| A site people can put on their phone | `python3 tools/build.py --site` → `dist/site/`, to host over https |
 | A demo with four finished modes | `python3 tools/build.py --demo` → `dist/demo.html` |
 | A folder to hand out | `python3 tools/build.py --starter` → `dist/starter/` |
 

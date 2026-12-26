@@ -892,30 +892,35 @@
     return false;
   }
 
+  function saveCopy() {
+    var text = '';
+    try { text = state.store.exportShelf(nowText()); } catch (e) {
+      state.message = t('shelfBroken');
+      render();
+      return;
+    }
+    state.exportText = '';
+    if (download(text, 'nextbook-shelf-' + todayText() + '.json')) {
+      state.message = t('exportDone');
+    } else {
+      // No download in this browser: show the text, so the shelf can still be kept.
+      state.exportText = text;
+      state.message = t('exportCopy');
+    }
+    if (state.store.which() === 'own') { try { window.localStorage.setItem(SAVED_COPY, todayText()); } catch (e) { /* asked again next time */ } }
+    render();
+  }
+  // The day a copy of the own shelf was last saved, as yyyy-mm-dd, or ''.
+  var SAVED_COPY = 'nextbook1:saved-copy';
+  function savedCopy() {
+    try { return window.localStorage.getItem(SAVED_COPY) || ''; } catch (e) { return ''; }
+  }
+
   function exportPanel() {
     var wrap = h('section', { class: 'nb-panel', id: 'nb-export' });
     wrap.appendChild(h('h3', t('exportHeading')));
     wrap.appendChild(p(t('exportHelp'), 'nb-hint'));
-    wrap.appendChild(h('div', { class: 'nb-banner-actions' },
-      button('shelf-export', t('exportButton'), function () {
-        var text = '';
-        try { text = state.store.exportShelf(nowText()); } catch (e) {
-          state.message = t('shelfBroken');
-          render();
-          return;
-        }
-        state.exportText = '';
-        if (download(text, 'nextbook-shelf-' + todayText() + '.json')) {
-          state.message = t('exportDone');
-          render();
-          return;
-        }
-        // No download in this browser: show the text, so the shelf can still be kept.
-        state.exportText = text;
-        state.message = t('exportCopy');
-        render();
-      })
-    ));
+    wrap.appendChild(h('div', { class: 'nb-banner-actions' }, button('shelf-export', t('exportButton'), saveCopy)));
     if (state.exportText) {
       wrap.appendChild(h('textarea', {
         class: 'nb-export-text',
@@ -3870,7 +3875,7 @@
 
   function eventsView() {
     var sec = h('section', {
-      class: 'nb-screen', id: 'nb-events', 'data-screen': 'events', 'data-test': 'events-section'
+      class: 'nb-screen', id: 'nb-events-screen', 'data-screen': 'events', 'data-test': 'events-section'
     });
     sec.appendChild(h('h2', t('eventsHeading')));
 
@@ -4068,7 +4073,7 @@
         run: function () { state.message = ''; state.messageAction = null; undo(); render(); } } : null;
       render();
     },
-    stateGroup: stateGroup, holdsLink: holdsLinkNode,
+    saveCopy: saveCopy, savedCopy: savedCopy, today: todayText, stateGroup: stateGroup, holdsLink: holdsLinkNode,
     copy: writeClipboard, select: selectTest, focus: refocus,
     focusId: function (id) { var el = doc.getElementById(id); if (el && el.focus) el.focus(); },
     find: function (test) {
@@ -4094,6 +4099,11 @@
       state.store && state.store.which() === 'own' && !isWorkshop() ? button('foot-practice', t('footPractice'), function () {
         state.store.use('practice');
         go('home');
+      }, 'nb-textlink') : null,
+      Nextbook.install && Nextbook.install.how() ? button('foot-install', t('footInstall'), function () {
+        if (Nextbook.install.how() === 'ask') { Nextbook.install.ask(); return; }
+        state.message = t('installShare');
+        render();
       }, 'nb-textlink') : null);
   }
 
@@ -4451,6 +4461,7 @@
       if (typeof doc.addEventListener === 'function') doc.addEventListener('visibilitychange', backFromLibrary);
     } catch (e) { /* no router: the page still draws */ }
 
+    if (screens && Nextbook.install && !isWorkshop()) Nextbook.install.start(function () { if (Nextbook.shell.ready) render(); });
     render();
     // A yes given earlier stands: bring the latest list up to date if it is more than 12 hours old.
     if (liveOn()) startEventsRefresh(false);
@@ -4490,6 +4501,8 @@
     footLabel: 'More',
     footPile: 'Every book in this copy',
     footTest: 'Check this copy',
+    footInstall: 'Put Nextbook on this device',
+    installShare: 'On an iPhone or iPad: press Share, then Add to Home Screen. It may open there with no books in it. If you have books here, save a copy first (My books, Save a copy), then bring that file in.',
     undoButton: 'Undo',
     toolsHead: 'Bring books in, or take them with you',
     againChip: 'Would read again',

@@ -55,7 +55,9 @@ When two conflict, the earlier one wins.
    module, the person's travel times or the browser's other ways out (`fetch`, `navigator`, `Image`, `sendBeacon`,
    `globalThis`...). That check is a lint on honest code, not a sandbox. The one-file build carries a policy that lets the page connect
    to those hosts and nothing else. A different host, a POST, a second module that fetches, or a request that
-   carries shelf data is a change to this rule, and needs a decision in `docs/DECISIONS.md` first.
+   carries shelf data is a change to this rule, and needs a decision in `docs/DECISIONS.md` first. The hosted copy also has a
+   service worker (`site/sw.js`, D58): it keeps the site's own files for opening with no connection, and passes every
+   other address by untouched.
 
 ## How the code is laid out
 
@@ -65,10 +67,12 @@ app/                    the app. Open app/index.html in a browser. Nothing to in
   core/                 finder.js is the matchmaker screens, match.js and friend.js their arithmetic and the AI prompt.
                         The foundation: shelf, data, scoring, reasons, links, contract, model seam, the
                         three-way merge, the CSV readers, the shelf-page reader, the inbox, the shell
+                        install.js offers the hosted copy to a phone or computer; everywhere else it does nothing
   modes/                one file per mode, plus its check. list.js says which load. Nothing else.
   data/                 generated .js wrappers of data/*.json. Never edit by hand. workshop.js and
                         inbox.js are one machine's flag and one machine's message: gitignored, never packed
   PLAN.md               the empty plan a mode is written against (CONTRACT.md section 5, rule 8)
+site/                   what only the hosted copy has: manifest, icons, service worker (tools/build.py --site)
 data/                   the canonical data: slice.json, starter.json (the big list), services.json (outside addresses),
                         tags.json, practice.json, events.json, pack/books.json,
                         and a schema for each
@@ -125,6 +129,11 @@ page error, or "undefined" on screen. It is the one tool that is not standard li
 first time: `uv run --with playwright==1.60.0 playwright install chromium`), and nothing in the app needs it. Add a
 shot to its `SHOTS` table when a new state is worth seeing. Styles go in the matching layer of `app/nextbook.css`
 (its header lists them); a mode's own look goes in the `modes` layer under `[data-mode="<id>"]`.
+
+Before a release, or after changing a matchmaker screen, use the app in real browsers. It takes about half a minute,
+needs no connection, and covers Chromium, Firefox and WebKit, the keyboard alone, accessibility rules and offline use:
+
+    python3 tools/build.py --site && uv run tools/browser_test.py
 
 In a browser, `app/index.html#selftest` runs the same mode checks with no tools at all.
 

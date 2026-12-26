@@ -164,7 +164,7 @@ test('F9: This or that ends on a book the person chose, and "neither" five times
 test('F10: every way works for a shelf of only typed-in books, and a strange address is a plain sentence', () => {
   const storage = memory({ 'nextbook-which-v1': '"own"', 'nextbook-own-v1': JSON.stringify({ schema: 'nextbook/shelf-1',
     entries: ['One', 'Two', 'Three'].map((t) => ({ key: 't:' + t, title: 'Unheard ' + t, author: '', state: 'read', rating: 'loved', updated: '2026-01-01' })) }) });
-  ['home', 'pick', 'blind', 'pair', 'path', 'short', 'never', 'ask', 'start', 'shelf', 'book/t:One'].forEach((r) => {
+  ['home', 'pick', 'blind', 'pair', 'path', 'short', 'never', 'argue', 'deep', 'ask', 'start', 'shelf', 'book/t:One'].forEach((r) => {
     const page = open({ storage, hash: '#' + r });
     assert.ok(page.text().length > 100, r);
     assert.ok(!/undefined|\[object|NaN/.test(page.text()), r);
@@ -319,4 +319,43 @@ test('F20: "I\u2019d read it again" on a book with no rating says loved, and lea
   assert.strictEqual(entriesOf(page)[0].rating, 'loved');
   page.T('shelf-rating-1-ok').click();
   assert.deepStrictEqual([entriesOf(page)[0].rating, entriesOf(page)[0].again], ['ok', true]);
+});
+
+test('F21: Argue with me sets a book they loved against one on the same subject, and moves on when asked', () => {
+  const page = playing('argue');
+  const pair = () => page.T('argue-pair').textContent;
+  assert.match(pair(), /You loved/);
+  assert.match(page.T('argue-why').textContent, /Both are about .*Yours is an? .*This one is an? /);
+  const first = pair();
+  page.T('argue-next').click();
+  assert.notStrictEqual(pair(), first);
+  page.T('argue-other').click();
+  assert.notStrictEqual(pair().slice(0, 30), first.slice(0, 30), 'another of their books');
+  page.T('argue-ask').click();
+  assert.match(page.T('ask-question').getAttribute('value'), /argue with me/);
+});
+
+test('F22: Start easy, go deep lines up four that hold still when one is already read, and saves them all', () => {
+  const page = playing('deep');
+  page.T('deep-1').click();
+  const ids = () => [1, 2, 3, 4].map((i) => page.T('deep-open-' + i).getAttribute('aria-label'));
+  const before = ids();
+  assert.strictEqual(new Set(before).size, 4);
+  page.T('deep-read-2-liked').click();
+  const after = ids();
+  assert.ok(!after.includes(before[1]));
+  assert.strictEqual(after.filter((x) => before.includes(x)).length, 3);
+  page.T('deep-save').click();
+  assert.strictEqual(entriesOf(page).filter((e) => e.state === 'want').length, 4);
+});
+
+test('F23: a shelf worth keeping is asked about once, quietly, and not again after a copy is saved', () => {
+  const many = (n) => JSON.stringify({ schema: 'nextbook/shelf-1', entries: Array.from({ length: n }, (_, i) => ({ key: 't:b' + i, title: 'Book ' + i, author: '', state: 'read', rating: 'loved', updated: '2026-01-01' })) });
+  const at = (n, more) => open({ hash: '#shelf', storage: memory({ 'nextbook-which-v1': '"own"', 'nextbook-own-v1': many(n), ...more }) });
+  assert.ok(!at(4).has('mine-keep'), 'too few to nag about');
+  const page = at(12);
+  page.T('mine-save-copy').click();
+  assert.ok(!page.has('mine-keep'));
+  assert.ok(!at(12, { 'nextbook1:saved-copy': new Date().toISOString().slice(0, 10) }).has('mine-keep'));
+  assert.ok(at(12, { 'nextbook1:saved-copy': '2020-01-01' }).has('mine-keep'));
 });

@@ -4,7 +4,7 @@
 //
 //   #home                 How do you want to find it?
 //   #start                name three books you have read
-//   #pick  #blind  #pair  #path  #short  #never     the matchmakers
+//   #pick  #blind  #pair  #path  #short  #never  #argue  #deep     the matchmakers
 //   #ask   #ask/<id>      ask your own AI, about the short list or about one book
 //   #book/<id>            one book, and why
 //
@@ -13,7 +13,7 @@
 // core/store.js. The arithmetic is in core/match.js and core/friend.js, and the two requests are in core/net.js.
 (function (window) {
   var Nextbook = window.Nextbook = window.Nextbook || {};
-  var ROUTES = ['home', 'start', 'pick', 'blind', 'pair', 'path', 'short', 'never', 'ask', 'book'];
+  var ROUTES = ['home', 'start', 'pick', 'blind', 'pair', 'path', 'short', 'never', 'argue', 'deep', 'ask', 'book'];
   var KEY = 'nextbook-finder-v1:';
   var ENOUGH = 3, SIX = 6, ROUNDS = 5;
 
@@ -22,7 +22,7 @@
   var mem = {};                  // the record, for a browser that would not keep it
   var visit = blank();           // this visit only
   function blank() {
-    return { query: '', from: 'home', sets: {}, mine: { q: '', all: {} }, time: 'weekend', place: '', games: 0, turn: 0, open: false, pair: null, goal: '', goalQuery: '', loved: '',
+    return { query: '', from: 'home', sets: {}, mine: { q: '', all: {} }, time: 'weekend', place: '', argue: { from: 0, turn: 0 }, deep: { topic: '', ids: [], more: false }, games: 0, turn: 0, open: false, pair: null, goal: '', goalQuery: '', loved: '',
       ask: { question: '', spoil: false, leave: {}, answer: '', dropped: [], error: '', copied: false }, found: null };
   }
 
@@ -63,9 +63,9 @@
     return all.filter(function (e) { return e.rating || e.state === 'read' || e.state === 'reading' || e.state === 'stopped'; });
   }
   // The best matches, from the whole list or from the part of it that `only` lets through.
-  function shortlist(all, only) {
+  function shortlist(all, only, n) {
     var passed = record().passed, pool = ui.pool();
-    return Nextbook.friend.shortlist(all, only ? { works: pool.works.filter(only), facets: pool.facets } : pool).filter(function (w) { return passed.indexOf(w.id) === -1; });
+    return Nextbook.friend.shortlist(all, only ? { works: pool.works.filter(only), facets: pool.facets } : pool, { n: n }).filter(function (w) { return passed.indexOf(w.id) === -1; });
   }
   function entryFor(work) {
     return ui.entryOf(work) || entries().filter(function (e) { return e.key === work.id || e.work && e.work.id === work.id; })[0] || null;
@@ -349,7 +349,8 @@
     sec.appendChild(grid);
 
     var ways = [['pick', t('fPick'), t('fPickSub'), function () { ui.go('pick'); }], ['short', t('fShort'), t('fShortSub'), function () { ui.go('short'); }],
-      ['never', t('fNever'), t('fNeverSub'), function () { visit.place = ''; ui.go('never'); }], ['ask', t('fAsk'), t('fAskSub'), function () { ui.go('ask'); }]];
+      ['never', t('fNever'), t('fNeverSub'), function () { visit.place = ''; ui.go('never'); }],
+      ['argue', t('fArgue'), t('fArgueSub'), function () { ui.go('argue'); }], ['deep', t('fDeep'), t('fDeepSub'), function () { visit.deep = blank().deep; ui.go('deep'); }], ['ask', t('fAsk'), t('fAskSub'), function () { ui.go('ask'); }]];
     ui.modes().forEach(function (m) { ways.push(['mode-' + m.id, m.name, m.purpose, function () { ui.openMode(m.id); }]); });
     var ul = h('ul', { class: 'nb-f-ways' });
     ways.forEach(function (w) {
@@ -718,8 +719,83 @@
     return sec;
   }
 
+  // ---- Argue with me -----------------------------------------------------------------------------
+  // One book they liked, and one that sees the same thing differently, face to face.
+  function argueView() {
+    var all = entries(), a = visit.argue, sec = screen('argue', t('fArgueHead'), HOME());
+    var mine = all.filter(function (e) { return e.work && (e.rating === 'loved' || e.rating === 'liked'); })
+      .map(function (e) { var s = sidesOf(e); return { e: e, sides: s, n: (s.length && s[0].clash ? 2 : 0) + (e.rating === 'loved' ? 1 : 0) }; })
+      .filter(function (x) { return x.sides.length; });
+    if (!all.some(function (e) { return e.work && (e.rating === 'loved' || e.rating === 'liked'); })) return needBooks(sec, 'fArgueNeed');
+    // Books with a real quarrel in them go first, and loved ones before liked. The order holds while they play.
+    mine.sort(function (x, y) { return y.n - x.n; });
+    function sidesOf(e) {
+      return Nextbook.match.argue(e.work, shortlist(all, function (w) { return Nextbook.similar(w, e.work).score > 0; }, 300), facets());
+    }
+    if (!mine.length) { sec.appendChild(p(t('fArgueNone'), 'nb-f-lead', { 'data-test': 'argue-none' })); return sec; }
+    var from = mine[a.from % mine.length].e, sides = mine[a.from % mine.length].sides;
+    var it = sides[a.turn % Math.min(sides.length, 12)], work = it.work;
+    function next() { a.turn += 1; ui.render(); ui.focusId('nb-f-title'); }
+    sec.appendChild(h('div', { class: 'nb-f-versus', 'data-test': 'argue-pair' }, [from.work, work].map(function (w, i) {
+      return h('div', { class: 'nb-f-corner' }, coverButton(w, 'argue-open-' + (i + 1), 'nb-cover-xl'),
+        h('span', { class: 'nb-f-by' }, t(i ? 'fArgueThis' : from.rating === 'loved' ? 'fYouLoved' : 'fYouLiked')), h('strong', w.title), h('span', { class: 'nb-f-by' }, w.author));
+    })));
+    sec.appendChild(h('section', { class: 'nb-f-note', 'data-test': 'argue-why' }, h('h3', t('fArgueWhy')), p(it.text), p(Nextbook.match.like(work, facets()))));
+    sec.appendChild(h('div', { class: 'nb-f-tools' },
+      button('argue-save', t('fSave'), function () { add(work, 'want'); ui.say(t('fSavedOne', { title: work.title })); }),
+      button('argue-next', t('fArgueNext'), next, 'nb-button nb-button-quiet'),
+      mine.length > 1 ? link('argue-other', t('fArgueOther'), function () { a.from = (a.from + 1) % mine.length; a.turn = 0; ui.render(); ui.top(); ui.focusId('nb-f-title'); }) : null));
+    sec.appendChild(readRow('argue-read', work, function (what) { thanks(work, what, tellRead(work, what)); }));
+    sec.appendChild(p(t('fTagLabel'), 'nb-hint'));
+    sec.appendChild(h('aside', { class: 'nb-f-box' }, h('h3', t('fArgueAskHead')), p(t('fArgueAskLead')),
+      button('argue-ask', t('fAsk'), function () { visit.ask.question = t('fArgueQuestion', { title: from.title }); ui.go('ask'); }, 'nb-button nb-button-quiet')));
+    return sec;
+  }
+
+  // ---- Start easy, go deep -----------------------------------------------------------------------
+  function deepView() {
+    var all = entries(), d = visit.deep;
+    if (!known(all).length) return needBooks(screen('deep', t('fDeepHead'), HOME()));
+    function on(topic) { return shortlist(all, function (w) { return list(w.facets).indexOf(topic) !== -1; }, 300); }
+    if (!d.topic) {
+      var sec = screen('deep', t('fDeepHead'), HOME()), said = {};
+      all.forEach(function (e) { if (e.work) list(e.work.facets).forEach(function (f) { said[f] = (said[f] || 0) + Nextbook.weightOf(e); }); });
+      var topics = Object.keys(facets()).filter(function (f) { return facets()[f].kind === 'topic' && facets()[f].works >= 8 && Nextbook.match.ladder(f, on(f)).length === 4; });
+      var name = function (f) { return Nextbook.match.placeName(f, facets()); };
+      topics.sort(function (a, b) { return Math.max(0, said[b] || 0) - Math.max(0, said[a] || 0) || (name(a) < name(b) ? -1 : 1); });
+      sec.appendChild(p(t('fDeepLead'), 'nb-f-lead'));
+      var shown = d.more ? topics : topics.slice(0, 10);
+      sec.appendChild(h('div', { class: 'nb-rate nb-f-topics' }, shown.map(function (f, i) {
+        return h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': 'deep-' + (i + 1), on: { click: function () { d.topic = f; d.ids = []; ui.render(); ui.top(); ui.focusId('nb-f-title'); } } }, name(f));
+      })));
+      if (shown.length < topics.length) sec.appendChild(link('deep-more', t('fDeepMore'), function () { d.more = true; ui.render(); ui.focus('deep-11'); }));
+      return sec;
+    }
+    var steps = Nextbook.match.ladder(d.topic, on(d.topic), d.ids);
+    d.ids = steps.map(function (w) { return w.id; });
+    var out = screen('deep', t('fDeepOn', { topic: facets()[d.topic].label }), HOME());
+    var other = link('deep-other', t('fDeepOther'), function () { d.topic = ''; d.ids = []; ui.render(); ui.top(); ui.focusId('nb-f-title'); });
+    if (!steps.length) { out.appendChild(p(t('fDeepNone'), 'nb-f-lead', { 'data-test': 'deep-none' })); out.appendChild(other); return out; }
+    out.appendChild(h('ol', { class: 'nb-f-trail nb-f-ladder', 'data-test': 'deep-steps' }, steps.map(function (w, i) {
+      return h('li', h('div', { class: 'nb-f-row' }, coverButton(w, 'deep-open-' + (i + 1), 'nb-cover-p'), h('div', { class: 'nb-f-rowbody' },
+        h('span', { class: 'nb-f-by' }, t('fRung' + (i + 1))), h('strong', w.title),
+        h('span', { class: 'nb-f-by' }, w.author + ', ' + t('fPages', { n: w.pages })), p(Nextbook.match.like(w, facets())),
+        readRow('deep-read-' + (i + 1), w, function (what) { thanks(w, what, tellRead(w, what)); }))));
+    })));
+    out.appendChild(h('div', { class: 'nb-f-stack' },
+      button('deep-start', t('fStartWith', { title: steps[0].title }), function () { goBook(steps[0]); }, 'nb-button nb-button-big'),
+      button('deep-save', t('fDeepSave'), function () {
+        // They stay on the page as the plan, although a saved book is no longer something new to offer.
+        steps.forEach(function (w) { if (!entryFor(w)) add(w, 'want'); });
+        ui.go('shelf'); ui.say(t('fPathSaved'));
+      }, 'nb-button nb-button-quiet')));
+    out.appendChild(p(t('fDeepNote'), 'nb-hint'));
+    out.appendChild(other);
+    return out;
+  }
+
   // ---- One book ----------------------------------------------------------------------------------
-  var NAMES = { short: 'fShort', never: 'fNever', pick: 'fPick', blind: 'fBlind', pair: 'fPair', path: 'fPath', ask: 'fAsk', shelf: 'fMine' };
+  var NAMES = { short: 'fShort', never: 'fNever', argue: 'fArgue', deep: 'fDeep', pick: 'fPick', blind: 'fBlind', pair: 'fPair', path: 'fPath', ask: 'fAsk', shelf: 'fMine' };
   function sentence(s) { return s.charAt(0).toUpperCase() + s.slice(1) + '.'; }
   function fold(test, head, body) {
     return h('details', { class: 'nb-f-fold', 'data-test': test }, h('summary', head), body);
@@ -834,6 +910,10 @@
         some.length < mine.length ? button('mine-all-' + g[0], t('fWallAll', { n: mine.length }), function () { visit.mine.all[g[0]] = true; drawWall(box, all); }, 'nb-button nb-button-quiet nb-button-small') : null));
     });
   }
+  function daysSince(day, today) {
+    var d = (Date.parse(today) - Date.parse(day)) / 864e5;
+    return isNaN(d) ? Infinity : d;
+  }
   function mineView(list_) {
     var all = entries(), view = record().view, sec = screen('mine', t('fMine'));
     practiceNote(sec);
@@ -847,6 +927,11 @@
         return h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': 'mine-view-' + v[0], 'aria-pressed': view === v[0] ? 'true' : 'false',
           on: { click: function () { keep(function (r) { r.view = v[0]; }); ui.render(); } } }, t(v[1]));
       }))));
+    // A browser can lose what it keeps, and Safari may clear a site left alone for a week. So a shelf worth keeping gets one
+    // quiet line until a copy is saved, and again each season.
+    if (ui.store().which() === 'own' && all.length >= 10 && daysSince(ui.savedCopy(), ui.today()) > 90) {
+      sec.appendChild(h('p', { class: 'nb-hint', 'data-test': 'mine-keep' }, t('fKeepCopy') + ' ', link('mine-save-copy', t('fKeepNow'), ui.saveCopy)));
+    }
     if (view === 'list') { sec.appendChild(list_()); return sec; }
     var box = h('div', { class: 'nb-f-groups' });
     if (all.length > ROWFUL) {
@@ -968,6 +1053,8 @@
     if (route === 'path') return pathView();
     if (route === 'short') return shortView();
     if (route === 'never') return neverView();
+    if (route === 'argue') return argueView();
+    if (route === 'deep') return deepView();
     if (route === 'ask') return askView(arg);
     if (route === 'book') return bookView(arg);
     return homeView();
@@ -997,7 +1084,17 @@
     fNeverLead: 'None of the books you told us about come from these. Pick a shelf, and we\u2019ll start with the book most like ones you love.',
     fNeverFew: 'You\u2019ve been to every shelf we have. These are the ones you visit least.', fNeverAll: 'You\u2019ve been everywhere we have. There is no new shelf to send you to.',
     fNeverStart: 'Start with {title}', fNeverOther: 'Try another shelf',
+    fArgue: 'Argue with me', fArgueSub: 'A book that sees it differently from one you loved.', fArgueHead: 'Hear the other side', fArgueThis: 'On the other side',
+    fArgueWhy: 'What they would argue about', fArgueNext: 'Another argument', fArgueOther: 'Start from another of my books',
+    fArgueNeed: 'An argument starts from a book you loved or liked. Add one first.', fArgueNone: 'Nothing in the list argues with your books yet. Add a few more and try again.',
+    fArgueAskHead: 'Want a better argument?', fArgueAskLead: 'Ask your AI which book would push back hardest, and why.',
+    fArgueQuestion: 'A book that would argue with me. Which of these sees things most differently from {title}, and what would the two disagree about?',
+    fDeep: 'Start easy, go deep', fDeepSub: 'Four books on one subject, from a way in to the deep end.', fDeepHead: 'What do you want to go deep on?',
+    fDeepLead: 'We\u2019ll line up four books, easiest first. Yours come first in this list.', fDeepMore: 'More subjects', fDeepOther: 'Choose another subject', fDeepOn: 'Four steps into {topic}',
+    fDeepNone: 'There are not enough books left on this one for four steps.', fDeepSave: 'Save all four for later', fRung1: 'A way in', fRung2: 'A bit further', fRung3: 'Deeper', fRung4: 'The deep end',
+    fDeepNote: 'The order is a guess, from how long each book is, how fast it moves and how old it is.',
     fAddHead: 'Add books', fAddLead: 'Say what you thought of it, or save it for later.', fAdded: 'Added {title}.', fOnMine: 'Already in My books.',
+    fKeepCopy: 'These books are kept only in this browser, and a browser can lose them.', fKeepNow: 'Save a copy',
     fMineEmpty: 'Nothing here yet.', fMineFind: 'Find in my books', fViewLabel: 'How to show them', fViewCovers: 'Covers', fViewList: 'List',
     fWallReading: 'Reading now', fWallHold: 'On hold', fWallLoved: 'Loved', fWallLiked: 'Liked', fWallRead: 'Read', fWallStopped: 'Stopped', fWallNot: 'Not for me',
     fWallAll: 'Show all {n}', fWallNone: 'None of your books match \u201c{q}\u201d.', fAgainMark: 'Would read again',

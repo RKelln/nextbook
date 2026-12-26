@@ -290,7 +290,7 @@ def sha256_token(text):
     return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode("ascii") + "'"
 
 
-def make_csp(hashes, connect_origin, editable=False, image_hosts=()):
+def make_csp(hashes, connect_origin, editable=False, image_hosts=(), hosted=False):
     """The page's Content-Security-Policy. Search Desk's pattern (MIT, same author).
 
     Every inline script is allowed by its hash and nothing else may run, so the browser itself
@@ -305,12 +305,14 @@ def make_csp(hashes, connect_origin, editable=False, image_hosts=()):
         "default-src 'none'",
         "script-src " + ("'unsafe-inline'" if editable else " ".join(hashes)),
         "style-src 'unsafe-inline'",
-        "img-src " + " ".join(["data:", *image_hosts]),
+        "img-src " + " ".join((["'self'"] if hosted else []) + ["data:", *image_hosts]),
         "connect-src " + (connect_origin or "'none'"),
         "font-src data:",
         "base-uri 'none'",
         "form-action 'none'",
     ]
+    if hosted:                        # the installable site: its own manifest and service worker, from beside the page
+        parts += ["manifest-src 'self'", "worker-src 'self'"]
     return "; ".join(parts)
 
 
@@ -338,7 +340,7 @@ def attr_escape(text):
     return text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
 
 
-def assemble(template, read, demo_modes=None):
+def assemble(template, read, demo_modes=None, hosted=False):
     """The page text. `read(path)` reads an absolute Path. `demo_modes` is a folder to take
     finished demo modes from, or None for the plain one file. Returns (html, info)."""
     clean = normalise(strip_comments(template))
@@ -422,9 +424,11 @@ def assemble(template, read, demo_modes=None):
     if "<meta charset" not in body:
         raise BuildError("app/index.html needs a <meta charset> in its head")
     origin = " ".join(c for c in connect if c) or None
-    csp = make_csp([sha256_token(s) for s in scripts], origin, editable, images)
+    csp = make_csp([sha256_token(s) for s in scripts], origin, editable, images, hosted)
     meta = '<meta http-equiv="Content-Security-Policy" content="' + attr_escape(csp) + '">\n'
     body = re.sub(r"(<meta charset[^>]*>\s*)", lambda m: m.group(1) + marker + "\n" + meta, body, count=1)
+    if hosted:
+        body = body.replace("</title>", "</title>\n" + SITE_HEAD, 1)
     info = {"scripts": len(scripts), "blocks": blocks, "notes": notes,
             "modes": listed + extra, "connect": origin or "none"}
     return body, info
@@ -478,7 +482,7 @@ def strays(produced):
     the folder and a presenter's laptop needs the demo. Anything else is a leftover worth naming."""
     if not DIST.is_dir():
         return []
-    keep = {Path(p) for p in produced} | {DIST / "nextbook.html", DIST / "demo.html", DIST / "starter"}
+    keep = {Path(p) for p in produced} | {DIST / "nextbook.html", DIST / "demo.html", DIST / "starter", DIST / "site"}
     out = []
     for item in sorted(DIST.iterdir()):
         if item in keep:
@@ -493,10 +497,10 @@ def warn_strays(produced):
               "run --clean if it should not ship" % item)
 
 
-def build_page(demo_modes=None):
+def build_page(demo_modes=None, hosted=False):
     """(html, info) for the one file, made in memory. No dist/ is written."""
     template = read(APP / "index.html")
-    return assemble(template, read, demo_modes)
+    return assemble(template, read, demo_modes, hosted)
 
 
 def write_page(name, demo_modes=None):
@@ -508,6 +512,34 @@ def write_page(name, demo_modes=None):
     info["out"] = out
     info["bytes"] = len(html.encode("utf-8"))
     warn_strays([out])
+    return info
+
+
+SITE = ROOT / "site"
+SITE_FILES = ("manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png")
+SITE_HEAD = ('<link rel="icon" type="image/png" href="icon-192.png">\n'
+             '<link rel="manifest" href="manifest.webmanifest">\n'
+             '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
+             '<meta name="apple-mobile-web-app-title" content="Nextbook">')
+
+
+def build_site():
+    """dist/site/: the hosted copy. The same one page, plus what lets a browser install it and open it offline."""
+    html, info = build_page(hosted=True)
+    out = DIST / "site"
+    clear_output(out)
+    out.mkdir(parents=True)
+    write_lf(out / "index.html", html)
+    version = hashlib.sha256(html.encode("utf-8"))
+    for name in SITE_FILES:
+        body = (SITE / name).read_bytes()
+        version.update(body)
+        (out / name).write_bytes(body)
+    worker = read(SITE / "sw.js")
+    if worker.count("nextbook-VERSION") != 1:
+        raise BuildError("site/sw.js needs the word nextbook-VERSION once, where the version goes")
+    write_lf(out / "sw.js", worker.replace("nextbook-VERSION", "nextbook-" + version.hexdigest()[:12]))
+    info["out"], info["bytes"] = out / "index.html", len(html.encode("utf-8"))
     return info
 
 
@@ -711,6 +743,7 @@ def main(argv=None):
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--starter", action="store_true", help="write dist/starter/, the workshop folder")
     group.add_argument("--demo", action="store_true", help="write dist/demo.html, with the demo modes")
+    group.add_argument("--site", action="store_true", help="write dist/site/, the hosted copy that can be installed")
     group.add_argument("--clean", action="store_true", help="empty dist/, which is generated and gitignored")
     args = ap.parse_args(argv)
     try:
@@ -720,6 +753,9 @@ def main(argv=None):
             return
         if args.starter:
             build_starter()
+            return
+        if args.site:
+            say(build_site())
             return
         if args.demo:
             say(write_page("demo.html", DEMO_MODES))

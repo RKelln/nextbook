@@ -7,6 +7,8 @@
 //   Nextbook.match.like(work, facets)             -> 'A quiet, strange novel about memory. It moves slowly.'
 //   Nextbook.match.vary(works, entries, n)        -> n works, best first, no two too alike
 //   Nextbook.match.path(from, to, works)          -> [work, work] or []      two steps on the way, easier first
+//   Nextbook.match.argue(from, works, facets)    -> [{work, text, clash}]     the same subject, seen another way
+//   Nextbook.match.ladder(topic, works, held)    -> 4 works or []            one subject, easier books first
 //   Nextbook.match.places(entries, works, facets) -> [{facet, count}]        parts of the library, never visited first
 //   Nextbook.match.placeName(facet, facets)       -> 'The science shelves (500s)'
 //   Nextbook.match.effort(work)                   -> a number: long, slow and old books ask for more
@@ -147,6 +149,59 @@
     return best || [];
   }
 
+  // The other side of a book: about the same thing, but in the opposite mood, or true where the first was made up. Only
+  // moods that pull against each other count, so nobody is told that "quiet" argues with "strange".
+  var AGAINST = { funny: ['sad', 'dark'], warm: ['dark', 'tense'], hopeful: ['dark', 'sad'], quiet: ['tense'],
+    dark: ['hopeful', 'warm', 'funny'], sad: ['funny', 'hopeful'], tense: ['quiet', 'warm'] };
+
+  function a_(words) { return (/^[aeiou]/.test(words) ? 'an ' : 'a ') + words; }
+  function argue(from, works, facets) {
+    var mine = only(Nextbook.workFacets(from), 'mood').map(slug), n = list(works).length || 1, out = [];
+    list(works).forEach(function (w, i) {
+      if (w.id === from.id || (w.authorKey && w.authorKey === from.authorKey)) return;
+      var topics = rarest(only(Nextbook.similar(from, w).shared, 'topic'), facets);
+      if (!topics.length) return;
+      var theirs = only(Nextbook.workFacets(w), 'mood').map(slug), pair = null;
+      mine.forEach(function (m) {
+        if (theirs.indexOf(m) !== -1) return;
+        (AGAINST[m] || []).forEach(function (x) {
+          if (theirs.indexOf(x) === -1 || mine.indexOf(x) !== -1) return;
+          var force = m === 'tense' || x === 'tense' ? 0.3 : 1;        // calm against tense is a change, hardly a quarrel
+          if (!pair || force > pair[2]) pair = [m, x, force];
+        });
+      });
+      var other = !!from.contentType && !!w.contentType && from.contentType !== w.contentType;
+      if (!pair && !other) return;
+      var text = 'Both are about ' + and(topics.slice(0, 2).map(function (f) { return label(f, facets); })) + '. ' +
+        'Yours is ' + a_((pair ? pair[0] + ' ' : '') + noun(from)) + '. This one is ' + a_((pair ? pair[1] + ' ' : '') + noun(w)) + '.';
+      // The list comes best match first, so among good arguments the one they are likeliest to enjoy wins.
+      out.push({ work: w, text: text, clash: !!pair && pair[2] === 1, s: Math.min(topics.length, 3) * 0.5 + (pair ? pair[2] : 0) + (other ? 0.5 : 0) + (1 - i / n) * 0.8 });
+    });
+    return out.sort(function (x, y) { return y.s - x.s || (x.work.id < y.work.id ? -1 : 1); })
+      .map(function (x) { return { work: x.work, text: x.text, clash: x.clash }; });
+  }
+
+  // Four books on one subject, each asking more than the last. The books are cut into four equal parts by effort, and
+  // each part gives its best match. `works` comes best first; `held` are the four from before, kept where they still fit.
+  function ladder(topic, works, held) {
+    var n = list(works).length || 1;
+    var all = list(works).map(function (w, i) {
+      var place = only(Nextbook.workFacets(w), 'topic').indexOf(topic);
+      return { w: w, e: effort(w), s: 1 - i / n - place * 0.2, has: place !== -1 && !!w.pages };
+    }).filter(function (x) { return x.has; }).sort(function (a, b) { return a.e - b.e || (a.w.id < b.w.id ? -1 : 1); });
+    if (all.length < 8) return [];
+    var kept = list(held), used = {}, out = [];
+    for (var r = 0; r < 4; r++) {
+      var still = all.filter(function (x) { return x.w.id === kept[r]; })[0];
+      var part = all.slice(Math.floor(r * all.length / 4), Math.floor((r + 1) * all.length / 4)).filter(function (x) {
+        return !used[x.w.authorKey || x.w.author] && kept.indexOf(x.w.id) === -1;
+      }).sort(function (a, b) { return b.s - a.s; });
+      var got = still || part[0];
+      if (got) { out.push(got); used[got.w.authorKey || got.w.author] = true; }
+    }
+    return out.sort(function (a, b) { return a.e - b.e; }).map(function (x) { return x.w; });
+  }
+
   // Where in the library these books live, and how many of the person's own come from there. Only the parts they have
   // never read from, closest to their taste first; when there is none left, the parts they visit least. Children's and
   // teen books are all in one place, so for a shelf of those the kinds of book stand in for the places.
@@ -203,5 +258,5 @@
     return top('genre', 3).concat(top('topic', 5), top('section', 1));
   }
 
-  Nextbook.match = { because: because, both: both, like: like, vary: vary, path: path, effort: effort, places: places, placeName: placeName, facetsFrom: facetsFrom, and: and };
+  Nextbook.match = { because: because, both: both, like: like, vary: vary, path: path, effort: effort, argue: argue, ladder: ladder, places: places, placeName: placeName, facetsFrom: facetsFrom, and: and };
 })(window);

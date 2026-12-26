@@ -1,6 +1,6 @@
 # The hosted copy: what a maintainer does, once
 
-`.github/workflows/pages.yml` tests, builds and publishes `dist/nextbook.html` to
+`.github/workflows/pages.yml` tests, builds and publishes `dist/site/` to
 `https://nextbook.ryankelln.com` on every push to `main`. Two steps are the repo owner's, and only
 once. Until they are done the workflow still runs, but the published site is not at that address.
 
@@ -42,11 +42,11 @@ refuses a CNAME on the bare domain, that is fine: this is a subdomain, so a CNAM
     node --test tests/*.test.js
     node tools/check-mode.js --all
     python3 -m unittest discover -s tests -p 'test_*.py'
-    python3 tools/build.py                 # dist/nextbook.html
-    cp dist/nextbook.html _site/index.html; CNAME -> _site/CNAME
+    python3 tools/build.py --site          # dist/site/: the page, its manifest, icons and service worker
+    cp -r dist/site _site; CNAME -> _site/CNAME
 
 If any test fails, nothing is published: the deploy job needs the build job. `dist/` is gitignored,
-so the checkout never carries an older file to publish, and `_site/` holds exactly `index.html` and
+so the checkout never carries an older file to publish, and `_site/` holds exactly `dist/site/` and
 `CNAME`.
 
 No step fetches the catalogue, calls the events service, holds a secret, or needs a private checkout (the tests use a

@@ -314,6 +314,48 @@ class TravelTimesNeverShipTest(unittest.TestCase):
             self.assertIn(rel, ignore)
 
 
+class SiteTest(unittest.TestCase):
+    """dist/site/: the hosted copy, which a browser can install."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        old = build.DIST
+        build.DIST = Path(self.tmp.name) / "dist"
+        self.addCleanup(lambda: setattr(build, "DIST", old))
+        build.build_site()
+        self.site = build.DIST / "site"
+
+    def test_it_holds_the_page_and_what_installs_it_and_nothing_else(self):
+        self.assertEqual({p.name for p in self.site.iterdir()}, {"index.html", "sw.js", *build.SITE_FILES})
+        manifest = json.loads((self.site / "manifest.webmanifest").read_text(encoding="utf-8"))
+        for icon in manifest["icons"]:
+            body = (self.site / icon["src"]).read_bytes()
+            self.assertEqual("%dx%d" % (int.from_bytes(body[16:20], "big"), int.from_bytes(body[20:24], "big")), icon["sizes"])
+
+    def test_the_worker_keeps_only_files_that_are_there_and_names_this_version(self):
+        worker = (self.site / "sw.js").read_text(encoding="utf-8")
+        self.assertRegex(worker, r"'nextbook-[0-9a-f]{12}'")
+        for name in re.findall(r"'([\w.-]+\.(?:png|webmanifest))'", worker):
+            self.assertTrue((self.site / name).is_file(), name)
+        self.assertEqual(URL_RE.findall(worker), [])
+
+    def test_the_page_may_use_its_own_worker_and_the_one_file_may_not(self):
+        page = (self.site / "index.html").read_text(encoding="utf-8")
+        self.assertIn("worker-src 'self'", page)
+        self.assertIn('<link rel="manifest"', page)
+        plain, _ = build.build_page()
+        self.assertNotIn("worker-src", plain)
+        self.assertNotIn('<link rel="manifest"', plain)
+
+    def test_no_id_on_the_page_is_also_a_data_blocks(self):
+        """The Events screen once had the id of the packed events data."""
+        blocks = set(re.findall(r'<script type="application/json" id="([^"]+)"', build.build_page()[0]))
+        for path in (REPO / "app" / "core").glob("*.js"):
+            for used in re.findall(r"\bid: '([^']+)'", path.read_text(encoding="utf-8")):
+                self.assertNotIn(used, blocks, path.name)
+
+
 class DistCleanTest(unittest.TestCase):
     """dist/ is generated: a build replaces what it writes and leaves its siblings alone."""
 

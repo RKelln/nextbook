@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A book wrapped in brown paper: the blind date. Everything that matters is inside the middle 80%, for round icons. -->
+  <rect width="512" height="512" fill="#1746c7"/>
+  <g transform="rotate(-7 256 256)">
+    <rect x="160" y="106" width="212" height="304" rx="10" fill="#0d2f8c"/>
+    <path d="M160 116a10 10 0 0 1 10-10h180v300H170a10 10 0 0 1-10-10z" fill="#fff3cc"/>
+    <rect x="150" y="98" width="206" height="300" rx="10" fill="#c08f58"/>
+    <rect x="150" y="98" width="24" height="300" rx="10" fill="#a87843"/>
+    <path d="M256 98v300M150 216h206" stroke="#ffffff" stroke-width="12"/>
+    <path d="M256 216c-18-46-72-50-70-20 2 22 44 22 70 20 26 2 68 2 70-20 2-30-52-26-70 20z" fill="none" stroke="#ffffff" stroke-width="12" stroke-linejoin="round"/>
+  </g>
+</svg>

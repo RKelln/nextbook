@@ -43,14 +43,12 @@ jobs:
       - name: Adapter tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Build
-        run: python3 tools/build.py
+        run: python3 tools/build.py --site
       - name: Assemble the site
-        # Pages serves index.html, so the one file is copied to that name. _site/ keeps the
-        # published folder to exactly two files, whatever else dist/ holds on a busy runner.
+        # dist/site/ holds the page, its manifest, icons and service worker, and nothing else.
         run: |
-          test -s dist/nextbook.html
-          mkdir -p _site
-          cp dist/nextbook.html _site/index.html
+          test -s dist/site/index.html
+          cp -r dist/site _site
           printf 'nextbook.ryankelln.com\n' > _site/CNAME
           ls -l _site
       - uses: actions/configure-pages@v6

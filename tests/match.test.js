@@ -69,3 +69,31 @@ test('match: someone who has read from everywhere gets the three they visit leas
   const all = sections.map((f) => entry(pool.works.find((w) => w.facets.includes(f) && work(w.title) === w).title, 'loved'));
   assert.strictEqual(nb.match.places(all, pool.works, pool.facets).length, 3);
 });
+
+test('match: an argument shares a subject and differs in mood or in being true, and never quarrels over nothing', () => {
+  const from = work('Station Eleven');
+  const sides = nb.match.argue(from, pool.works, pool.facets);
+  assert.ok(sides.length > 20);
+  const facet = (w, k) => w.facets.filter((f) => f.startsWith(k + ':'));
+  sides.forEach(({ work: w, text }) => {
+    assert.ok(facet(w, 'topic').some((f) => from.facets.includes(f)), w.title);
+    assert.ok(w.contentType !== from.contentType || facet(w, 'mood').some((m) => !from.facets.includes(m)), w.title);
+    assert.ok(!/undefined|null|  /.test(text), text);
+  });
+});
+
+test('match: a ladder climbs, from four writers, and a thin subject has none', () => {
+  const adult = pool.works.filter((w) => w.audience === 'ADULT');
+  Object.keys(pool.facets).filter((f) => f.startsWith('topic:')).forEach((topic) => {
+    const steps = nb.match.ladder(topic, adult.filter((w) => w.facets.includes(topic)));
+    if (!steps.length) return;
+    assert.strictEqual(new Set(steps.map((w) => w.authorKey)).size, steps.length, topic);
+    for (let i = 1; i < steps.length; i++) assert.ok(nb.match.effort(steps[i]) >= nb.match.effort(steps[i - 1]), topic);
+  });
+  assert.strictEqual(nb.match.ladder('topic:nature', adult.slice(0, 5)).length, 0);
+});
+
+test('match: hopeful against dark is a clash; a book with no such mood is not said to have one', () => {
+  assert.ok(nb.match.argue(work('Station Eleven'), pool.works, pool.facets)[0].clash);
+  assert.ok(!nb.match.argue(work('The Dispossessed'), pool.works, pool.facets).some((x) => x.clash));
+});
