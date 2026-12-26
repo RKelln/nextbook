@@ -164,7 +164,7 @@ test('F9: This or that ends on a book the person chose, and "neither" five times
 test('F10: every way works for a shelf of only typed-in books, and a strange address is a plain sentence', () => {
   const storage = memory({ 'nextbook-which-v1': '"own"', 'nextbook-own-v1': JSON.stringify({ schema: 'nextbook/shelf-1',
     entries: ['One', 'Two', 'Three'].map((t) => ({ key: 't:' + t, title: 'Unheard ' + t, author: '', state: 'read', rating: 'loved', updated: '2026-01-01' })) }) });
-  ['home', 'pick', 'blind', 'pair', 'path', 'ask', 'start', 'shelf'].forEach((r) => {
+  ['home', 'pick', 'blind', 'pair', 'path', 'short', 'never', 'ask', 'start', 'shelf', 'book/t:One'].forEach((r) => {
     const page = open({ storage, hash: '#' + r });
     assert.ok(page.text().length > 100, r);
     assert.ok(!/undefined|\[object|NaN/.test(page.text()), r);
@@ -223,6 +223,7 @@ test('F13: "neither" in the last round lands on nothing, whatever was kept befor
 test('F14: would-read-again is kept apart on My books, told to the AI, and ends with "not for me"', async () => {
   const page = playing('ask');
   page.nb.shell.go('shelf');
+  page.T('mine-view-list').click();
   page.T('shelf-again-1').click();
   page.T('shelf-filter-again').click();
   assert.strictEqual(withPrefix(page.doc, 'shelf-remove-').length, 1);
@@ -235,4 +236,87 @@ test('F14: would-read-again is kept apart on My books, told to the AI, and ends 
   page.nb.shell.go('shelf');
   page.T('shelf-rating-1-not-for-me').click();
   assert.ok(!entriesOf(page).some((x) => x.again));
+});
+
+test('F15: My books is a wall of covers in reading order, and everything about a book is one press away', () => {
+  const page = playing('pick');
+  page.T('pick-save-1').click();
+  page.nb.shell.go('shelf');
+  assert.deepStrictEqual(withPrefix(page.doc, 'mine-group-').map((e) => e.getAttribute('data-test').slice(11)), ['want', 'loved', 'liked']);
+  assert.ok(!page.has('shelf-remove-1'), 'no row of controls on the wall');
+  page.T('mine-1').click();
+  const radio = page.T('shelf-state-1-reading');
+  radio.checked = true;
+  radio.dispatch('change', { target: radio });
+  assert.match(page.text(), /How is it so far\?/);
+  page.T('book-rate-ok').click();
+  const e = entriesOf(page).find((x) => x.state === 'reading');
+  assert.strictEqual(e.rating, 'ok');
+  page.T('f-back').click();
+  assert.strictEqual(page.window.location.hash, '#shelf');
+  assert.ok(page.has('mine-group-reading'));
+});
+
+test('F16: a book typed by hand has a page too, can be taken off, and Undo brings it back', () => {
+  const page = playing('pick');
+  page.nb.net.books.set(false);
+  page.nb.shell.go('shelf');
+  page.T('mine-add').click();
+  assert.ok(!page.has('start-list'), 'the whole shelf is not listed again');
+  page.type('start-search', 'zzz my cousin wrote this');
+  page.T('start-typed').click();
+  assert.match(page.text(), /We only have the title/);
+  page.T('book-remove').click();
+  assert.strictEqual(page.window.location.hash, '#shelf');
+  assert.strictEqual(entriesOf(page).length, 3);
+  page.T('message-undo').click();
+  assert.strictEqual(entriesOf(page).length, 4);
+});
+
+test('F17: a long shelf shows some of each group, all when asked, and finds one by a word', () => {
+  const many = Array.from({ length: 60 }, (_, i) => ({ key: 't:b' + i, title: 'Book number ' + i, author: '', state: 'read', rating: 'loved', updated: '2026-01-01' }));
+  const page = open({ hash: '#shelf', storage: memory({ 'nextbook-which-v1': '"own"', 'nextbook-own-v1': JSON.stringify({ schema: 'nextbook/shelf-1', entries: many }) }) });
+  const tiles = () => withPrefix(page.doc, 'mine-').filter((e) => /^mine-\d+$/.test(e.getAttribute('data-test'))).length;
+  assert.strictEqual(tiles(), 24);
+  page.T('mine-all-loved').click();
+  assert.strictEqual(tiles(), 60);
+  page.type('mine-search', 'number 42');
+  assert.strictEqual(tiles(), 1);
+  page.type('mine-search', 'nothing like it');
+  assert.ok(page.has('mine-none'));
+});
+
+test('F18: Something short keeps to the length asked for, and says how long that is', () => {
+  const page = playing('short');
+  [['evening', 0, 140], ['weekend', 141, 240], ['week', 241, 340]].forEach(([name, lo, hi]) => {
+    page.T('short-' + name).click();
+    const pages = [...page.T('short-list').textContent.matchAll(/(\d+) pages\. About/g)].map((m) => Number(m[1]));
+    assert.strictEqual(pages.length, 6, name);
+    pages.forEach((n) => assert.ok(n >= lo && n <= hi, name + ' ' + n));
+  });
+});
+
+test('F19: Somewhere I never go offers only shelves with none of their books, and stays on one while they answer', () => {
+  const page = playing('never');
+  const offered = withPrefix(page.doc, 'never-').map((e) => e.textContent).join(' ');
+  assert.ok(offered.length > 50);
+  assert.ok(!/science fiction shelves/i.test(offered), 'two of the three books are from there');
+  page.T('never-1').click();
+  const title = page.doc.getElementById('nb-f-title').textContent;
+  page.T('pick-read-never-1-loved').click();
+  assert.strictEqual(page.doc.getElementById('nb-f-title').textContent, title);
+  page.T('never-back').click();
+  assert.ok(!withPrefix(page.doc, 'never-').some((e) => e.textContent.includes(title)), 'they have been there now');
+});
+
+test('F20: "I\u2019d read it again" on a book with no rating says loved, and leaves a rating that is there alone', () => {
+  const page = playing('pick');
+  page.nb.shell.go('shelf');
+  page.T('mine-view-list').click();
+  page.T('shelf-rating-1-' + entriesOf(page)[0].rating).click();
+  assert.strictEqual(entriesOf(page)[0].rating, null);
+  page.T('shelf-again-1').click();
+  assert.strictEqual(entriesOf(page)[0].rating, 'loved');
+  page.T('shelf-rating-1-ok').click();
+  assert.deepStrictEqual([entriesOf(page)[0].rating, entriesOf(page)[0].again], ['ok', true]);
 });

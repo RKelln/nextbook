@@ -650,3 +650,24 @@ goes on the shelf as read and the next suggestions lean on it at once. The other
 home screen and their own filter in My books, and one may turn up in This or that. Other ways offer only new books. In
 This or that, "I'd read it again" is a pick and can win; the other answers teach the game and swap the book for a new
 one without using up the round.
+
+## D54. My books is a wall of covers, and a book is changed on its own page (2026-12-25, the maintainer)
+
+The shelf screen had every control on every row. It now shows covers in the order a reader thinks of them (reading now,
+saved, on hold, loved, liked, read, stopped, not for me), and a press opens the book's page, which has the state, the
+rating, "I'd read it again" and "Take it off", with Undo. A book typed by hand has a page too. The old list stays behind
+"List", for going through many books at once. The ways to bring books in and out are under the wall.
+
+## D55. Covers come from an English edition whose title is ours (2026-12-25, the maintainer)
+
+A work's own cover in Open Library may be any edition in any language, and some editions are filed under the wrong
+language. `tools/starter/english.py` takes a cover only from an edition marked English, or not marked, with our title.
+A book with none shows its title set in type, which is better than somebody else's cover. The reading pack's books carry
+`cover` and `pages` too. Titles that library records write in lower case get capitals when the list is packed.
+
+## D56. Something short, and Somewhere I never go (2026-12-25, the maintainer)
+
+Both rank by the ordinary match and only narrow what is offered. "Something short" goes by page count and says the hours
+are a guess at 40 pages an hour. "Somewhere I never go" offers the parts of the library with none of the person's books,
+starting with the book there closest to what they like. For a shelf of children's or teen books, which all live in one
+place, the kinds of book stand in for the parts of the library.

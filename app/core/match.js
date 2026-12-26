@@ -7,6 +7,8 @@
 //   Nextbook.match.like(work, facets)             -> 'A quiet, strange novel about memory. It moves slowly.'
 //   Nextbook.match.vary(works, entries, n)        -> n works, best first, no two too alike
 //   Nextbook.match.path(from, to, works)          -> [work, work] or []      two steps on the way, easier first
+//   Nextbook.match.places(entries, works, facets) -> [{facet, count}]        parts of the library, never visited first
+//   Nextbook.match.placeName(facet, facets)       -> 'The science shelves (500s)'
 //   Nextbook.match.effort(work)                   -> a number: long, slow and old books ask for more
 //   Nextbook.match.facetsFrom(subjects, facets)   -> our facets for a book that came with somebody else's subjects
 //
@@ -145,6 +147,33 @@
     return best || [];
   }
 
+  // Where in the library these books live, and how many of the person's own come from there. Only the parts they have
+  // never read from, closest to their taste first; when there is none left, the parts they visit least. Children's and
+  // teen books are all in one place, so for a shelf of those the kinds of book stand in for the places.
+  function places(entries, works, facets) {
+    var adult = warm(entries).filter(function (e) { return e.work.audience === 'ADULT'; }).length || !warm(entries).length;
+    var profile = Nextbook.profile(list(entries)), count = {}, best = {};
+    function mine(w) {
+      return only(Nextbook.workFacets(w), adult ? 'section' : 'genre').filter(function (f) { return f !== 'section:children' && f !== 'section:teen'; });
+    }
+    list(entries).forEach(function (e) { if (e && e.work) mine(e.work).forEach(function (f) { count[f] = (count[f] || 0) + 1; }); });
+    list(works).forEach(function (w) {
+      var s = null;
+      mine(w).forEach(function (f) {
+        if (s === null) s = Nextbook.score(w, profile, facets || {}).score;
+        if (best[f] === undefined || s > best[f]) best[f] = s;
+      });
+    });
+    var all = Object.keys(best).map(function (f) { return { facet: f, count: count[f] || 0 }; })
+      .sort(function (a, b) { return a.count - b.count || best[b.facet] - best[a.facet] || (a.facet < b.facet ? -1 : 1); });
+    var fresh = all.filter(function (x) { return !x.count; });
+    return fresh.length ? fresh : all.slice(0, 3);
+  }
+  function placeName(f, facets) {
+    var s = label(f, facets);
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
   // Another catalogue's subjects, read with our own words. Only words the list already has can come out, so a match is
   // always one the rest of the app understands. The strongest few, by how many subjects say it.
   var ALSO = { 'science fiction': ['genre:speculative', 'section:science-fiction'], detective: ['genre:mystery'],
@@ -174,5 +203,5 @@
     return top('genre', 3).concat(top('topic', 5), top('section', 1));
   }
 
-  Nextbook.match = { because: because, both: both, like: like, vary: vary, path: path, effort: effort, facetsFrom: facetsFrom, and: and };
+  Nextbook.match = { because: because, both: both, like: like, vary: vary, path: path, effort: effort, places: places, placeName: placeName, facetsFrom: facetsFrom, and: and };
 })(window);

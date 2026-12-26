@@ -192,8 +192,24 @@ def build_facets(works, counts, config):
     }
 
 
+def lay_covers(works):
+    """The cover number and page count tools/starter/english.py found, for the works that have them."""
+    path = os.path.join(DATA_DIR, "starter", "covers.json")
+    if not os.path.isfile(path):
+        return
+    sys.path.insert(0, os.path.join(REPO, "tools", "starter"))
+    from pack import book_key, real_pages  # the same rules as the starter list
+    covers = load_json(path)
+    for work in works:
+        found = covers.get(book_key(work["title"], work["author"]), {})
+        for name, value in (("cover", found.get("cover")), ("pages", real_pages(found.get("pages"), work["audience"]))):
+            if value:
+                work[name] = value
+
+
 def build_slice(pack, config, pack_path):
     works = [work_from(book, config) for book in pack["books"]]
+    lay_covers(works)
     dropped, counts = apply_singleton_rule(works, config)
     doc = {
         "schema": SLICE_SCHEMA,

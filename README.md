@@ -1,7 +1,7 @@
 # Nextbook
 
 A matchmaker for you and your next book. Name three books you've read, choose how you want to find the next one (a blind
-date, this or that, a path to a hard book, six picks with reasons, or your own AI), and borrow it from your **public
+date, this or that, a path to a hard book, something short, a shelf you never visit, six picks with reasons, or your own AI), and borrow it from your **public
 library**.
 
 **Use it now:** [nextbook.ryankelln.com](https://nextbook.ryankelln.com). Nothing to sign up for. Your books are saved

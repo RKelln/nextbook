@@ -4,7 +4,7 @@
 //
 //   #home                 How do you want to find it?
 //   #start                name three books you have read
-//   #pick  #blind  #pair  #path     the matchmakers
+//   #pick  #blind  #pair  #path  #short  #never     the matchmakers
 //   #ask   #ask/<id>      ask your own AI, about the short list or about one book
 //   #book/<id>            one book, and why
 //
@@ -13,7 +13,7 @@
 // core/store.js. The arithmetic is in core/match.js and core/friend.js, and the two requests are in core/net.js.
 (function (window) {
   var Nextbook = window.Nextbook = window.Nextbook || {};
-  var ROUTES = ['home', 'start', 'pick', 'blind', 'pair', 'path', 'ask', 'book'];
+  var ROUTES = ['home', 'start', 'pick', 'blind', 'pair', 'path', 'short', 'never', 'ask', 'book'];
   var KEY = 'nextbook-finder-v1:';
   var ENOUGH = 3, SIX = 6, ROUNDS = 5;
 
@@ -22,7 +22,7 @@
   var mem = {};                  // the record, for a browser that would not keep it
   var visit = blank();           // this visit only
   function blank() {
-    return { query: '', from: 'home', six: [], shown: [], games: 0, turn: 0, open: false, pair: null, goal: '', goalQuery: '', loved: '',
+    return { query: '', from: 'home', sets: {}, mine: { q: '', all: {} }, time: 'weekend', place: '', games: 0, turn: 0, open: false, pair: null, goal: '', goalQuery: '', loved: '',
       ask: { question: '', spoil: false, leave: {}, answer: '', dropped: [], error: '', copied: false }, found: null };
   }
 
@@ -37,7 +37,7 @@
     try { raw = JSON.parse(window.localStorage.getItem(key)); } catch (e) { raw = null; }
     if (!isObj(raw)) raw = isObj(mem[key]) ? mem[key] : {};
     return { notes: isObj(raw.notes) ? raw.notes : {}, picks: list(raw.picks), passed: list(raw.passed),
-      asked: isObj(raw.asked) ? raw.asked : null };
+      asked: isObj(raw.asked) ? raw.asked : null, view: raw.view === 'list' ? 'list' : 'covers' };
   }
   function keep(change) {
     var key = KEY + ui.store().which(), rec = record();
@@ -62,12 +62,17 @@
   function known(all) {
     return all.filter(function (e) { return e.rating || e.state === 'read' || e.state === 'reading' || e.state === 'stopped'; });
   }
-  function shortlist(all) {
-    var passed = record().passed;
-    return Nextbook.friend.shortlist(all, ui.pool()).filter(function (w) { return passed.indexOf(w.id) === -1; });
+  // The best matches, from the whole list or from the part of it that `only` lets through.
+  function shortlist(all, only) {
+    var passed = record().passed, pool = ui.pool();
+    return Nextbook.friend.shortlist(all, only ? { works: pool.works.filter(only), facets: pool.facets } : pool).filter(function (w) { return passed.indexOf(w.id) === -1; });
   }
   function entryFor(work) {
-    return ui.entryOf(work) || entries().filter(function (e) { return e.work && e.work.id === work.id; })[0] || null;
+    return ui.entryOf(work) || entries().filter(function (e) { return e.key === work.id || e.work && e.work.id === work.id; })[0] || null;
+  }
+  // A book typed by hand has a title and no more. Its key stands in for an id, so it has a page like any other.
+  function bare(e) {
+    return { id: e.key, groupKey: null, title: e.title, author: e.author || '', authorKey: '', year: null, series: [], formats: [], facets: [], contentType: '', audience: 'ADULT' };
   }
 
   // "I've read it", in one press: what they thought, or that they would read it again (D53). Gives back the way to undo.
@@ -91,8 +96,8 @@
   function byId(id) {
     var pool = ui.pool();
     if (pool.byId && pool.byId[id]) return pool.byId[id];
-    var hit = entries().filter(function (e) { return e.work && e.work.id === id; })[0];
-    return hit ? hit.work : null;
+    var hit = entries().filter(function (e) { return e.key === id || e.work && e.work.id === id; })[0];
+    return hit ? hit.work || bare(hit) : null;
   }
 
   function add(work, state, rating) {
@@ -129,7 +134,11 @@
     box.appendChild(h('span', { class: 'nb-cover-author' }, String(work.author || '')));
     // The picture lies over the type, so there is a title to read while it comes, and if it never does.
     var img = Nextbook.net && Nextbook.net.books ? Nextbook.net.books.cover(work.cover, function () { if (img.parentNode) img.parentNode.removeChild(img); }) : null;
-    if (img) box.appendChild(img);
+    if (img) {
+      // A recording's cover is square. It is shown whole, on the book's own colour, instead of with its sides cut off.
+      img.addEventListener('load', function () { if (img.naturalWidth > img.naturalHeight * 0.85) box.setAttribute('data-square', 'yes'); });
+      box.appendChild(img);
+    }
     return box;
   }
   function wrapped(cls) {
@@ -140,9 +149,9 @@
       on: { click: function () { goBook(work); } } }, cover(work, cls));
   }
 
-  function ratings(test, current, choose, words) {
+  function ratings(test, current, choose, words, all) {
     var row = h('div', { class: 'nb-rate', role: 'group', 'aria-label': words });
-    [['loved', 'fLoved'], ['liked', 'fLiked'], ['not-for-me', 'fNot']].forEach(function (r) {
+    [['loved', 'fLoved'], ['liked', 'fLiked']].concat(all ? [['ok', 'fOk']] : [], [['not-for-me', 'fNot']]).forEach(function (r) {
       row.appendChild(h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': test + '-' + r[0],
         'aria-pressed': current === undefined ? null : current === r[0] ? 'true' : 'false',
         on: { click: function () { choose(r[0]); } } }, t(r[1])));
@@ -189,8 +198,10 @@
   // ---- The first visit ---------------------------------------------------------------------------
   function startView() {
     var all = entries(), have = known(all);
-    var sec = screen('start', t('fStartHead'));
-    sec.appendChild(p(t('fStartLead'), 'nb-f-lead'));
+    if (have.length < ENOUGH) visit.starting = true;
+    var first = visit.starting;
+    var sec = first ? screen('start', t('fStartHead')) : screen('start', t('fAddHead'), [t('fMine'), 'shelf']);
+    sec.appendChild(p(t(first ? 'fStartLead' : 'fAddLead'), 'nb-f-lead'));
     var results = h('div', { class: 'nb-f-results', 'data-test': 'start-results' });
     var input = h('input', { id: 'nb-start-q', class: 'nb-input nb-f-input', type: 'search', autocomplete: 'off', 'data-test': 'start-search',
       placeholder: t('fStartHint'), value: visit.query,
@@ -202,7 +213,8 @@
     sec.appendChild(results);
     drawResults(results);
 
-    if (have.length) {
+    // On the first visit the books named so far are listed. Later there may be hundreds, and they have their own screen.
+    if (first && have.length) {
       var ul = h('ul', { class: 'nb-f-named', 'data-test': 'start-list' });
       have.forEach(function (e, i) {
         ul.appendChild(h('li', { class: 'nb-f-row' }, cover(e.work || e, 'nb-cover-s'),
@@ -216,7 +228,7 @@
     var left = ENOUGH - have.length;
     var foot = h('div', { class: 'nb-f-foot' });
     if (left > 0) foot.appendChild(p(t(left === ENOUGH ? 'fStartNone' : left === 1 ? 'fStartOne' : 'fStartMore', { n: left }), 'nb-f-count', { 'data-test': 'start-count', role: 'status' }));
-    else foot.appendChild(button('start-go', t('fStartGo'), function () { visit.query = ''; visit.found = null; visit.starting = false; visit.six = []; ui.go('home'); ui.top(); ui.focusId('nb-f-title'); }, 'nb-button nb-button-big'));
+    else if (first) foot.appendChild(button('start-go', t('fStartGo'), function () { visit.query = ''; visit.found = null; visit.starting = false; visit.sets = {}; ui.go('home'); ui.top(); ui.focusId('nb-f-title'); }, 'nb-button nb-button-big'));
     if (Nextbook.net.books.available()) {
       foot.appendChild(h('p', { class: 'nb-hint', 'data-test': 'start-notice' }, t(booksOn() ? 'fNoticeOn' : 'fNoticeOff') + ' ',
         link('start-books', t(booksOn() ? 'fNoticeStop' : 'fNoticeUse'), function () {
@@ -243,12 +255,14 @@
       var was = ui.entryOf(work);
       return h('li', { class: 'nb-f-row' }, cover(work, 'nb-cover-s'), h('div', { class: 'nb-f-rowbody' },
         h('strong', work.title), h('span', { class: 'nb-f-by' }, [work.author, work.year].filter(Boolean).join(', ')),
-        ratings('start-add-' + i, was ? was.rating : undefined, function (r) {
-          add(work, 'read', r);
-          visit.query = ''; visit.found = null;
-          ui.render();
-          ui.focus('start-search');
-        }, t('fRateLabel', { title: work.title }))));
+        ratings('start-add-' + i, was ? was.rating : undefined, function (r) { put(work, 'read', r); }, t('fRateLabel', { title: work.title })),
+        visit.starting ? null : was && !was.rating ? p(t('fOnMine'), 'nb-hint') : was ? null : link('start-want-' + i, t('fSave'), function () { put(work, 'want'); })));
+    }
+    function put(work, state, rating) {
+      add(work, state, rating);
+      visit.query = ''; visit.found = null;
+      if (visit.starting) ui.render(); else ui.say(t('fAdded', { title: work.title }));
+      ui.focus('start-search');
     }
     // Titles that begin with the words come before books that only mention them.
     var want = Nextbook.norm(q);
@@ -272,7 +286,9 @@
     if (found && !found.busy || !booksOn()) {
       tools.appendChild(button('start-typed', t('fTyped', { q: q }), function () {
         ui.store().add({ key: 't:' + Nextbook.norm(q) + '|', id: null, groupKey: null, title: q, author: '', state: 'read', rating: 'liked', updated: ui.now() });
-        visit.query = ''; visit.found = null; ui.render(); ui.focus('start-search');
+        visit.query = ''; visit.found = null;
+        if (!visit.starting) { visit.from = 'shelf'; ui.go('book/' + encodeURIComponent('t:' + Nextbook.norm(q) + '|')); return; }
+        ui.render(); ui.focus('start-search');
       }, 'nb-button nb-button-quiet'));
     }
     box.appendChild(tools);
@@ -332,7 +348,8 @@
     });
     sec.appendChild(grid);
 
-    var ways = [['pick', t('fPick'), t('fPickSub'), function () { ui.go('pick'); }], ['ask', t('fAsk'), t('fAskSub'), function () { ui.go('ask'); }]];
+    var ways = [['pick', t('fPick'), t('fPickSub'), function () { ui.go('pick'); }], ['short', t('fShort'), t('fShortSub'), function () { ui.go('short'); }],
+      ['never', t('fNever'), t('fNeverSub'), function () { visit.place = ''; ui.go('never'); }], ['ask', t('fAsk'), t('fAskSub'), function () { ui.go('ask'); }]];
     ui.modes().forEach(function (m) { ways.push(['mode-' + m.id, m.name, m.purpose, function () { ui.openMode(m.id); }]); });
     var ul = h('ul', { class: 'nb-f-ways' });
     ways.forEach(function (w) {
@@ -354,19 +371,95 @@
   }
 
   // ---- Pick for me -------------------------------------------------------------------------------
-  function pickCard(work, i, all) {
+  function pickCard(work, i, all, extra) {
     var why = reasonFor(work, all);
     return h('li', { class: 'nb-f-card', 'data-test': 'pick-card-' + i },
       coverButton(work, 'pick-open-' + i, 'nb-cover-l'),
       h('div', { class: 'nb-f-cardbody' },
         h('h3', button('pick-title-' + i, work.title, function () { goBook(work); }, 'nb-textlink nb-f-booklink')),
         p(work.author, 'nb-f-by'),
+        extra ? p(extra) : null,
         why ? h('p', { class: 'nb-f-why' }, h('strong', becauseHead(why, all) + '. '), why.text) : p(t('fNoReason'), 'nb-f-why'),
         why && why.ai ? p(t('fAiShort'), 'nb-hint') : null,
         h('div', { class: 'nb-f-tools' },
           button('pick-save-' + i, t('fSave'), function () { add(work, 'want'); ui.say(t('fSavedOne', { title: work.title })); }, 'nb-button nb-button-quiet nb-button-small'),
           link('pick-pass-' + i, t('fPass'), function () { keep(function (r) { r.passed.push(work.id); }); ui.render(); })),
         readRow('pick-read-' + i, work, function (what) { thanks(work, what, tellRead(work, what)); })));
+  }
+
+  // Six that hold still. A book they save, pass on or have read leaves its place to the next best, which already leans on
+  // what they just said; the other five stay where they were.
+  function steady(name, ordered, gone) {
+    var s = visit.sets[name] || (visit.sets[name] = { six: [], shown: [] });
+    function fresh() { return ordered.filter(function (w) { return s.six.indexOf(w.id) === -1 && s.shown.indexOf(w.id) === -1; }); }
+    var spare = fresh(), works = [];
+    if (!spare.length && s.shown.length) { s.shown = []; spare = fresh(); }
+    for (var n = 0; n < SIX; n++) {
+      var got = (s.six[n] && !gone(s.six[n]) && byId(s.six[n])) || spare.shift();
+      if (got) works.push(got);
+    }
+    s.six = works.map(function (w) { return w.id; });
+    return { works: works, more: spare.length || s.shown.length ? button(name.split(':')[0] + '-more', t('fMore'), function () {
+      s.shown = s.shown.concat(s.six); s.six = []; ui.render(); ui.top();
+    }, 'nb-button nb-button-quiet') : null };
+  }
+  function goneFrom(all) {
+    var on = {}, passed = record().passed;
+    all.forEach(function (e) { if (e.work) on[e.work.id] = true; });
+    return function (id) { return on[id] || passed.indexOf(id) !== -1; };
+  }
+
+  // ---- Something short ---------------------------------------------------------------------------
+  // Pages stand in for time, at 40 an hour, and the page says so.
+  var TIMES = [['evening', 0, 140], ['weekend', 141, 240], ['week', 241, 340]];
+  function shortView() {
+    var all = entries(), sec = screen('short', t('fShortHead'), HOME());
+    if (!known(all).length) return needBooks(sec);
+    var time = TIMES.filter(function (x) { return x[0] === visit.time; })[0];
+    sec.appendChild(h('div', { class: 'nb-rate', role: 'group', 'aria-label': t('fShortHead') }, TIMES.map(function (x) {
+      return h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': 'short-' + x[0], 'aria-pressed': x === time ? 'true' : 'false',
+        on: { click: function () { visit.time = x[0]; ui.render(); } } }, t('fTime_' + x[0]));
+    })));
+    var fits = Nextbook.match.vary(shortlist(all, function (w) { return w.pages >= time[1] && w.pages <= time[2]; }), all, 40);
+    var set = steady('short:' + time[0], fits, goneFrom(all));
+    if (!set.works.length) { sec.appendChild(p(t('fShortNone'), 'nb-f-lead', { 'data-test': 'short-none' })); return sec; }
+    sec.appendChild(h('ul', { class: 'nb-f-cards', 'data-test': 'short-list' }, set.works.map(function (w, i) {
+      var hours = Math.max(1, Math.round(w.pages / 40));
+      return pickCard(w, 'short-' + (i + 1), all, t(hours === 1 ? 'fHour' : 'fHours', { n: w.pages, h: hours }));
+    })));
+    if (set.more) sec.appendChild(h('div', { class: 'nb-f-tools' }, set.more));
+    sec.appendChild(p(t('fShortNote'), 'nb-hint'));
+    return sec;
+  }
+
+  // ---- Somewhere I never go ----------------------------------------------------------------------
+  function neverView() {
+    var all = entries(), read = known(all);
+    if (!read.length) return needBooks(screen('never', t('fNeverHead'), HOME()));
+    var places = Nextbook.match.places(read, ui.pool().works, facets()).map(function (x) {
+      x.books = shortlist(all, function (w) { return list(w.facets).indexOf(x.facet) !== -1; });
+      return x;
+    }).filter(function (x) { return x.books.length > 2; });
+    var one = places.filter(function (x) { return x.facet === visit.place; })[0];
+    // Reading a book from a shelf they opened takes it off the list of new ones. They are still standing in it.
+    if (!one && visit.place && facets()[visit.place]) one = { facet: visit.place, books: shortlist(all, function (w) { return list(w.facets).indexOf(visit.place) !== -1; }) };
+    var name = function (x) { return Nextbook.match.placeName(x.facet, facets()); };
+    if (!one) {
+      var sec = screen('never', t('fNeverHead'), HOME());
+      sec.appendChild(p(t(!places.length ? 'fNeverAll' : places[0].count ? 'fNeverFew' : 'fNeverLead'), 'nb-f-lead', { 'data-test': 'never-lead' }));
+      sec.appendChild(h('ul', { class: 'nb-f-places' }, places.slice(0, 9).map(function (x, i) {
+        return h('li', h('button', { type: 'button', class: 'nb-f-place', 'data-test': 'never-' + (i + 1), on: { click: function () { visit.place = x.facet; ui.render(); ui.top(); ui.focusId('nb-f-title'); } } },
+          cover(x.books[0], 'nb-cover-p'), h('span', { class: 'nb-f-tiletext' }, h('strong', name(x)), h('span', { class: 'nb-f-by' }, t('fNeverStart', { title: x.books[0].title })))));
+      })));
+      return sec;
+    }
+    var in_ = screen('never', name(one), HOME());
+    var set = steady('never:' + one.facet, Nextbook.match.vary(one.books, all, 40), goneFrom(all));
+    in_.appendChild(h('ul', { class: 'nb-f-cards', 'data-test': 'never-list' }, set.works.map(function (w, i) {
+      return pickCard(w, 'never-' + (i + 1), all, Nextbook.match.like(w, facets()));
+    })));
+    in_.appendChild(h('div', { class: 'nb-f-tools' }, set.more, link('never-back', t('fNeverOther'), function () { visit.place = ''; ui.render(); ui.top(); ui.focusId('nb-f-title'); })));
+    return in_;
   }
 
   function pickView() {
@@ -383,21 +476,11 @@
     }
     var picked = {};
     ai.forEach(function (w) { picked[w.id] = true; });
-    // The six hold still. A book they save, pass on or have read leaves its place to the next best, which already leans
-    // on what they just said; the other five stay where they were.
     var ordered = Nextbook.match.vary(shortlist(all).filter(function (w) { return !picked[w.id]; }), all, 40);
-    var here_ = {}, spare = ordered.filter(function (w) { here_[w.id] = true; return visit.six.indexOf(w.id) === -1 && visit.shown.indexOf(w.id) === -1; });
-    if (spare.length < SIX) visit.shown = [];
-    var six = [];
-    for (var n = 0; n < SIX; n++) {
-      var held = visit.six[n] && !on[visit.six[n]] && !picked[visit.six[n]] && rec.passed.indexOf(visit.six[n]) === -1 ? byId(visit.six[n]) : null;
-      var got = held || spare.shift();
-      if (got) six.push(got);
-    }
-    visit.six = six.map(function (w) { return w.id; });
-    sec.appendChild(h('ul', { class: 'nb-f-cards', 'data-test': 'pick-list' }, six.map(function (w, i) { return pickCard(w, i + 1, all); })));
+    var set = steady('pick', ordered, function (id) { return on[id] || picked[id] || rec.passed.indexOf(id) !== -1; });
+    sec.appendChild(h('ul', { class: 'nb-f-cards', 'data-test': 'pick-list' }, set.works.map(function (w, i) { return pickCard(w, i + 1, all); })));
     var tools = h('div', { class: 'nb-f-tools' });
-    if (spare.length) tools.appendChild(button('pick-more', t('fMore'), function () { visit.shown = visit.shown.concat(visit.six); visit.six = []; ui.render(); ui.top(); }, 'nb-button nb-button-quiet'));
+    if (set.more) tools.appendChild(set.more);
     if (rec.passed.length) tools.appendChild(link('pick-unpass', t(rec.passed.length === 1 ? 'fUnpassOne' : 'fUnpass', { n: rec.passed.length }), function () { keep(function (r) { r.passed = []; }); ui.render(); }));
     sec.appendChild(tools);
     sec.appendChild(h('aside', { class: 'nb-f-box' }, h('h3', t('fAskHead')), p(t('fAskNudge')),
@@ -636,7 +719,7 @@
   }
 
   // ---- One book ----------------------------------------------------------------------------------
-  var NAMES = { pick: 'fPick', blind: 'fBlind', pair: 'fPair', path: 'fPath', ask: 'fAsk', shelf: 'fMine' };
+  var NAMES = { short: 'fShort', never: 'fNever', pick: 'fPick', blind: 'fBlind', pair: 'fPair', path: 'fPath', ask: 'fAsk', shelf: 'fMine' };
   function sentence(s) { return s.charAt(0).toUpperCase() + s.slice(1) + '.'; }
   function fold(test, head, body) {
     return h('details', { class: 'nb-f-fold', 'data-test': test }, h('summary', head), body);
@@ -648,7 +731,7 @@
     var back = [t(NAMES[from] || 'fAll'), from];
     if (!work) { var none = screen('book', t('fNoBook'), HOME()); none.appendChild(p(t('fNoBookLead'), 'nb-f-lead')); return none; }
     var sec = screen('book', '', back);
-    var entry = ui.entryOf(work) || all.filter(function (e) { return e.work && e.work.id === work.id; })[0];
+    var entry = entryFor(work);
     sec.appendChild(h('div', { class: 'nb-f-bookhead' }, cover(work, 'nb-cover-xl'), h('div',
       h('h2', { class: 'nb-f-title', id: 'nb-f-title', tabindex: '-1' }, work.title),
       p(work.author, 'nb-f-lead'), p(facts(work), 'nb-f-by'),
@@ -659,6 +742,7 @@
     var box = h('section', { class: 'nb-f-note', 'data-test': 'book-note' });
     if (why) { box.appendChild(h('h3', becauseHead(why, all))); box.appendChild(p(why.text)); } else box.appendChild(h('h3', t('fWhatLike')));
     if (like) box.appendChild(p(like));
+    if (!why && !like) box.appendChild(p(t('fUnknown'), null, { 'data-test': 'book-unknown' }));
     if (note && /^skip it if/i.test(note.skip || '')) box.appendChild(h('p', h('strong', t('fSkipIf')), note.skip.slice(10)));
     if (note && list(note.heavy).length) box.appendChild(fold('book-heavy', t('fHeavy'), p(sentence(list(note.heavy).join(', ')))));
     if (note && note.spoil) box.appendChild(fold('book-spoil', t('fSpoil'), p(note.spoil)));
@@ -678,16 +762,27 @@
     var saved = entry && (entry.state === 'want' || entry.state === 'hold');
     var read = entry && !saved;
     var two = h('div', { class: 'nb-f-two' });
-    if (saved) two.appendChild(p(t('fIsSaved'), 'nb-f-state', { 'data-test': 'book-saved' }));
-    else if (!read) two.appendChild(button('book-save', t('fSave'), function () { add(work, 'want'); ui.render(); }, 'nb-button nb-button-quiet'));
+    if (entry) {
+      actions.appendChild(ui.stateGroup(entry, 1));
+      if (entry.state === 'hold') actions.appendChild(ui.holdsLink('book-holds'));
+      if (isObj(entry.library) && entry.library.gone === true) actions.appendChild(p(t('libGoneNote'), 'nb-hint'));
+    }
+    if (!entry) two.appendChild(button('book-save', t('fSave'), function () { add(work, 'want'); ui.render(); }, 'nb-button nb-button-quiet'));
     if (two.childNodes.length) actions.appendChild(two);
     if (!read) actions.appendChild(readRow('book-read', work, function (what) { thanks(work, what, tellRead(work, what)); }));
     if (read) {
-      actions.appendChild(h('div', { class: 'nb-f-rated' }, p(t('fHowWas')), ratings('book-rate', entry.rating, function (r) { ui.store().setRating(entry.key, r, ui.now()); ui.render(); }, t('fHowWas')),
-        entry.rating === 'not-for-me' ? null : h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': 'book-again', 'aria-pressed': entry.again ? 'true' : 'false',
+      actions.appendChild(h('div', { class: 'nb-f-rated' }, p(t(entry.state === 'reading' ? 'fSoFar' : 'fHowWas')), ratings('book-rate', entry.rating, function (r) {
+        ui.store().setRating(entry.key, r === entry.rating ? null : r, ui.now()); ui.render();
+      }, t('fHowWas'), true),
+      entry.state !== 'read' || entry.rating === 'not-for-me' ? null : h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': 'book-again', 'aria-pressed': entry.again ? 'true' : 'false',
           on: { click: function () { ui.store().setAgain(entry.key, !entry.again, ui.now()); ui.render(); } } }, t('fAgainChip'))));
     }
-    if (entry) actions.appendChild(link('book-remove', t('fTakeOff'), function () { ui.store().remove(entry.key); ui.render(); }));
+    if (entry) actions.appendChild(link('book-remove', t('fTakeOff'), function () {
+      var before = ui.store().shelf();
+      ui.store().remove(entry.key);
+      if (!byId(work.id)) ui.go('shelf');       // it was only ever on the shelf, so its page went with it
+      ui.say(t('fTaken', { title: work.title }), function () { ui.store().replace(before); });
+    }));
     sec.appendChild(actions);
 
     var ask = h('aside', { class: 'nb-f-box' });
@@ -704,6 +799,63 @@
           on: { click: function () { ui.go('book/' + encodeURIComponent(x.w.id)); } } }, cover(x.w, 'nb-cover-m')));
       }))));
     }
+    return sec;
+  }
+
+  // ---- My books ----------------------------------------------------------------------------------
+  // The shelf as a wall of covers, in the order a reader thinks of it. Everything about one book is on its own page, a
+  // tap away; the list with every control on every row is still there for going through many at once.
+  var WALL = [['reading', 'fWallReading'], ['want', 'fSaved'], ['hold', 'fWallHold'], ['loved', 'fWallLoved'], ['liked', 'fWallLiked'],
+    ['read', 'fWallRead'], ['stopped', 'fWallStopped'], ['not', 'fWallNot']];
+  var ROWFUL = 24;
+  function groupOf(e) {
+    if (e.state === 'reading' || e.state === 'hold' || e.state === 'stopped') return e.state;
+    if (e.state !== 'read') return 'want';
+    return e.rating === 'loved' || e.rating === 'liked' ? e.rating : e.rating === 'not-for-me' ? 'not' : 'read';
+  }
+  function wallTile(e, i) {
+    var work = e.work || bare(e);
+    var mark = e.again === true ? t('fAgainMark') : '';
+    return h('li', h('button', { type: 'button', class: 'nb-f-goal', 'data-test': 'mine-' + i, on: { click: function () { goBook(work); } } },
+      cover(work, 'nb-cover-w'), h('strong', e.title || work.title), mark ? h('span', { class: 'nb-f-by' }, mark) : null));
+  }
+  function drawWall(box, all) {
+    ui.clear(box);
+    var q = Nextbook.norm(visit.mine.q), i = 0;
+    var shown = q ? all.filter(function (e) { return Nextbook.norm(e.title + ' ' + (e.author || '')).indexOf(q) !== -1; }) : all;
+    if (!shown.length) box.appendChild(p(t('fWallNone', { q: visit.mine.q.trim() }), 'nb-hint', { role: 'status', 'data-test': 'mine-none' }));
+    WALL.forEach(function (g) {
+      var mine = shown.filter(function (e) { return groupOf(e) === g[0]; });
+      if (!mine.length) return;
+      var some = visit.mine.all[g[0]] || mine.length <= ROWFUL + 4 ? mine : mine.slice(0, ROWFUL);
+      box.appendChild(h('section', { class: 'nb-f-shelf', 'data-few': mine.length < 3 ? 'yes' : null, 'data-test': 'mine-group-' + g[0] },
+        h('h3', t(g[1]), ' ', h('span', { class: 'nb-f-by' }, String(mine.length))),
+        h('ul', { class: 'nb-f-wall' }, some.map(function (e) { i += 1; return wallTile(e, i); })),
+        some.length < mine.length ? button('mine-all-' + g[0], t('fWallAll', { n: mine.length }), function () { visit.mine.all[g[0]] = true; drawWall(box, all); }, 'nb-button nb-button-quiet nb-button-small') : null));
+    });
+  }
+  function mineView(list_) {
+    var all = entries(), view = record().view, sec = screen('mine', t('fMine'));
+    practiceNote(sec);
+    if (!all.length) {
+      sec.appendChild(p(t('fMineEmpty'), 'nb-f-lead'));
+      sec.appendChild(button('mine-add', t('fAddBooks'), function () { ui.go('start'); }));
+      return sec;
+    }
+    sec.appendChild(h('div', { class: 'nb-f-tools' }, button('mine-add', t('fAddHead'), function () { ui.go('start'); }),
+      h('div', { class: 'nb-rate', role: 'group', 'aria-label': t('fViewLabel') }, [['covers', 'fViewCovers'], ['list', 'fViewList']].map(function (v) {
+        return h('button', { type: 'button', class: 'nb-rate-chip', 'data-test': 'mine-view-' + v[0], 'aria-pressed': view === v[0] ? 'true' : 'false',
+          on: { click: function () { keep(function (r) { r.view = v[0]; }); ui.render(); } } }, t(v[1]));
+      }))));
+    if (view === 'list') { sec.appendChild(list_()); return sec; }
+    var box = h('div', { class: 'nb-f-groups' });
+    if (all.length > ROWFUL) {
+      sec.appendChild(h('div', { class: 'nb-f-search' }, h('label', { class: 'nb-f-label', 'for': 'nb-mine-q' }, t('fMineFind')),
+        h('input', { id: 'nb-mine-q', class: 'nb-input', type: 'search', autocomplete: 'off', 'data-test': 'mine-search', value: visit.mine.q,
+          on: { input: function (ev) { visit.mine.q = String(ev.target.value || ''); drawWall(box, all); } } })));
+    } else visit.mine.q = '';
+    sec.appendChild(box);
+    drawWall(box, all);
     return sec;
   }
 
@@ -802,21 +954,30 @@
 
   // ---- Lent to the shell -------------------------------------------------------------------------
   var here = 'home';
-  function draw(route, arg, lent) {
+  function begin(route, lent) {
     ui = lent; h = Nextbook.h;
     if (ui.store().which() !== visit.which) { visit = blank(); visit.which = ui.store().which(); }
-    if (route !== 'book') here = route;
+    if (route !== 'book' && route !== 'ask' && route !== 'start') here = route;
+  }
+  function draw(route, arg, lent) {
+    begin(route, lent);
     if (route === 'start') return startView();
     if (route === 'pick') return pickView();
     if (route === 'blind') return blindView();
     if (route === 'pair') return pairView();
     if (route === 'path') return pathView();
+    if (route === 'short') return shortView();
+    if (route === 'never') return neverView();
     if (route === 'ask') return askView(arg);
     if (route === 'book') return bookView(arg);
     return homeView();
   }
 
   Nextbook.screens = { routes: ROUTES, first: 'home', draw: draw,
+    // Which tab a screen belongs to: a book opened from My books is still in My books.
+    tab: function (route) { return (route === 'book' || route === 'start') && here === 'shelf' ? 'shelf' : 'home'; },
+    // My books. `list` draws the shell's own rows, for the person who wants the list.
+    mine: function (lent, list) { begin('shelf', lent); return mineView(list); },
     // A shelf row's cover, which opens the book's own page.
     rowCover: function (work, test, lent) { ui = lent; h = Nextbook.h; here = 'shelf'; return coverButton(work, test, 'nb-cover-s'); } };
 
@@ -829,6 +990,17 @@
     fPick: 'Pick for me', fPickSub: 'Six books, with reasons.', fPickHead: 'Six for you',
     fAsk: 'Ask your AI', fAskSub: 'Like a friend who has read them. Use any chat you have.',
     fSaved: 'Saved for later',
+    fShort: 'Something short', fShortSub: 'A book for an evening, a weekend or a week.', fShortHead: 'How long have you got?',
+    fTime_evening: 'An evening', fTime_weekend: 'A weekend', fTime_week: 'A week', fHours: '{n} pages. About {h} hours.', fHour: '{n} pages. About an hour.',
+    fShortNone: 'Nothing left in the list at this length. Try another.', fShortNote: 'Hours are a guess, at 40 pages an hour. Page counts come from Open Library, and your copy may differ.',
+    fNever: 'Somewhere I never go', fNeverSub: 'Shelves you haven\u2019t tried, and a way in.', fNeverHead: 'Shelves you\u2019ve never tried',
+    fNeverLead: 'None of the books you told us about come from these. Pick a shelf, and we\u2019ll start with the book most like ones you love.',
+    fNeverFew: 'You\u2019ve been to every shelf we have. These are the ones you visit least.', fNeverAll: 'You\u2019ve been everywhere we have. There is no new shelf to send you to.',
+    fNeverStart: 'Start with {title}', fNeverOther: 'Try another shelf',
+    fAddHead: 'Add books', fAddLead: 'Say what you thought of it, or save it for later.', fAdded: 'Added {title}.', fOnMine: 'Already in My books.',
+    fMineEmpty: 'Nothing here yet.', fMineFind: 'Find in my books', fViewLabel: 'How to show them', fViewCovers: 'Covers', fViewList: 'List',
+    fWallReading: 'Reading now', fWallHold: 'On hold', fWallLoved: 'Loved', fWallLiked: 'Liked', fWallRead: 'Read', fWallStopped: 'Stopped', fWallNot: 'Not for me',
+    fWallAll: 'Show all {n}', fWallNone: 'None of your books match \u201c{q}\u201d.', fAgainMark: 'Would read again',
     fStartHead: 'Name three books you\u2019ve read', fStartLead: 'More is better. Then we\u2019ll look for your next one, and tell you why.',
     fStartLabel: 'Title or author', fStartHint: 'Try a book you loved',
     fStartNone: 'Add three books to begin.', fStartMore: '{n} more to go.', fStartOne: 'One more to go.', fStartGo: 'Show me what\u2019s next',
@@ -860,7 +1032,7 @@
     fSeriesN: 'Book {n} of {name}', fSeries: 'Part of {name}',
     fLibrary: 'Find it at the library', fReadAsk: 'Read it already?', fReadLabel: 'You\u2019ve read {title}', fAgainChip: 'I\u2019d read it again', fWouldAgain: 'You\u2019ve read it, and you\u2019d read it again.', fAgainHead: 'To read again', fSaidAgain: 'would read again',
     fToldLoved: 'Read, and loved: {title}.', fToldLiked: 'Read, and liked: {title}.', fToldNot: 'Read, and not for you: {title}.', fToldAgain: 'You\u2019d read {title} again. It is under To read again.',
-    fIsSaved: 'Saved for later', fHowWas: 'How was it?', fTakeOff: 'Take it off my books', fNear: 'Close to this one',
+    fHowWas: 'How was it?', fSoFar: 'How is it so far?', fOk: 'It was OK', fTaken: 'Took {title} off your books.', fUnknown: 'We only have the title of this one, so there is nothing to say about it yet.', fTakeOff: 'Take it off my books', fNear: 'Close to this one',
     fNoBook: 'That book is not in this copy', fNoBookLead: 'The link may come from another copy of Nextbook.',
     fAskOneHead: 'What would a friend say?', fAskOneLead: 'Ask your AI what this one is like, and whether it suits you.', fAskOneTitle: 'Ask your AI about {title}',
     fSpoilHead: 'Like to know the ending first?', fSpoilLead: 'Ask your AI for the whole story.', fSpoilAsk: 'Spoil me',

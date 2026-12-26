@@ -28,7 +28,8 @@
 //   store.own(), store.practice(), store.practiceReset()
 //   store.add(entry)        -> {added, changed, kept}
 //   store.setState(key, state, at?), store.setRating(key, rating, at?), store.remove(key)
-//   store.setAgain(key, yes, at?)  `again: true` on an entry: read, and would read again. No key when not. "Not for
+//   store.setAgain(key, yes, at?)  `again: true` on an entry: read, and would read again. No key when not. An unrated
+//                           book becomes "loved". "Not for
 //                           me" clears it
 //   store.others()          -> [{name, entries}]
 //   store.replace(entries)  -> true when storage took the whole shelf, false when it is only
@@ -413,7 +414,11 @@
     }
 
     function setAgain(key, yes, at) {
-      return edit(key, function (entry) { if (yes) entry.again = true; else delete entry.again; }, at);
+      return edit(key, function (entry) {
+        if (!yes) { delete entry.again; return; }
+        entry.again = true;
+        if (!entry.rating) entry.rating = 'loved';      // nobody rereads a book they did not love, unless they say so
+      }, at);
     }
 
     function remove(key) {

@@ -53,3 +53,19 @@ test('match: another catalogue\'s subjects become our own words only', () => {
   assert.ok(!got.includes('topic:history'), 'criticism is about books, not in them');
   got.forEach((f) => assert.ok(pool.facets[f], f));
 });
+
+test('match: places never visited come before any other, and a shelf of children\'s books goes by kinds of book', () => {
+  const places = plain(nb.match.places(SHELF, pool.works, pool.facets));
+  assert.ok(places.length > 3);
+  places.forEach((x) => { assert.strictEqual(x.count, 0); assert.ok(!SHELF.some((e) => e.work.facets.includes(x.facet)), x.facet); });
+  assert.ok(!places.some((x) => /children|teen/.test(x.facet)));
+  const child = pool.works.filter((w) => w.audience === 'JUVENILE').slice(0, 3).map((w) => entry(w.title, 'loved'));
+  plain(nb.match.places(child, pool.works, pool.facets)).forEach((x) => assert.match(x.facet, /^genre:/));
+  assert.match(nb.match.placeName('section:500', pool.facets), /^The science shelves/);
+});
+
+test('match: someone who has read from everywhere gets the three they visit least', () => {
+  const sections = [...new Set(pool.works.flatMap((w) => w.facets.filter((f) => f.startsWith('section:'))))];
+  const all = sections.map((f) => entry(pool.works.find((w) => w.facets.includes(f) && work(w.title) === w).title, 'loved'));
+  assert.strictEqual(nb.match.places(all, pool.works, pool.facets).length, 3);
+});

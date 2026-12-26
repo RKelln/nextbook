@@ -4038,7 +4038,7 @@
     var items = screens ? [['home', 'navHome', 'nav-home'], ['shelf', 'navMine', 'nav-shelf']]
       : [['shelf', 'navShelf', 'nav-shelf'], ['find', 'navFind', 'nav-find'], ['pile', 'navPile', 'nav-pile']];
     // Every way of finding a book is under the one tab.
-    if (screens && (screens.routes.indexOf(route) !== -1 || route === 'find')) route = 'home';
+    if (screens && (screens.routes.indexOf(route) !== -1 || route === 'find')) route = screens.tab(route);
     // The events tab is drawn only when the snapshot is there; a copy without one has no tab,
     // and #events still answers with a plain sentence.
     if (hasEvents()) items.push(['events', 'navEvents', 'nav-events']);
@@ -4068,6 +4068,7 @@
         run: function () { state.message = ''; state.messageAction = null; undo(); render(); } } : null;
       render();
     },
+    stateGroup: stateGroup, holdsLink: holdsLinkNode,
     copy: writeClipboard, select: selectTest, focus: refocus,
     focusId: function (id) { var el = doc.getElementById(id); if (el && el.focus) el.focus(); },
     find: function (test) {
@@ -4208,15 +4209,30 @@
     var found = foundPanel();
     if (found) sec.appendChild(found);
 
+    // With the matchmaker screens the books come first, as covers, and the tools sit under them.
+    if (screens) {
+      sec.appendChild(screens.mine(lent, shelfList));
+      var under = h('section', { class: 'nb-shelf-tools' }, h('h3', t('toolsHead')));
+      var grid = h('div', { class: 'nb-shelf-toolgrid' });
+      [[accountBox('shelf-account')], [libraryPanel(), 'library', !!state.libReport], [listPanel(), 'list', !!state.listReport],
+        [exportPanel(), 'export', !!state.exportText], [importPanel(), 'import', false], [friendsPanel(), 'friends', false]].forEach(function (x) {
+        if (x[0]) grid.appendChild(x[1] ? foldPanel(x[1], x[0], x[2]) : x[0]);
+      });
+      under.appendChild(grid);
+      if (onPractice) under.appendChild(button('practice-reset', t('resetButton'), resetPractice, 'nb-textlink'));
+      sec.appendChild(under);
+      return sec;
+    }
+
     // Two columns where there is room (nextbook.css, "split"): the shelf itself, and beside it
     // the ways to put books on it and take it with you. One column, in this order, on a phone.
     var main = h('div', { class: 'nb-split-main' });
-    main.appendChild(h('h2', state.store.which() === 'own' ? t(screens ? 'navMine' : 'shelfOwnHeading') : t('shelfPracticeHeading')));
+    main.appendChild(h('h2', state.store.which() === 'own' ? t('shelfOwnHeading') : t('shelfPracticeHeading')));
     if (banner && onPractice) main.appendChild(banner);
     var entries = [];
     try { entries = state.store.shelf(); } catch (e) { entries = []; }
     main.appendChild(p(countLine(entries.length, 'shelfCountOne', 'shelfCount', { n: entries.length }), 'nb-count'));
-    var unshelvedShelf = screens ? null : unshelvedLine();
+    var unshelvedShelf = unshelvedLine();
     if (unshelvedShelf) main.appendChild(unshelvedShelf);
     main.appendChild(shelfList());
 
@@ -4475,6 +4491,7 @@
     footPile: 'Every book in this copy',
     footTest: 'Check this copy',
     undoButton: 'Undo',
+    toolsHead: 'Bring books in, or take them with you',
     againChip: 'Would read again',
     footPractice: 'Try it with made-up books',
     navFind: 'Suggestions',

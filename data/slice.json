@@ -280,7 +280,9 @@
         "topic:science",
         "topic:identity",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 15360828,
+      "pages": 358
     },
     {
       "id": "left-hand",
@@ -302,7 +304,9 @@
         "topic:identity",
         "topic:politics",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 14920821,
+      "pages": 304
     },
     {
       "id": "earthsea",
@@ -324,7 +328,9 @@
         "topic:childhood",
         "topic:fear",
         "section:fantasy"
-      ]
+      ],
+      "cover": 15255407,
+      "pages": 205
     },
     {
       "id": "oryx",
@@ -346,7 +352,9 @@
         "topic:power",
         "topic:survival",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 14534480,
+      "pages": 389
     },
     {
       "id": "handmaid",
@@ -368,7 +376,9 @@
         "topic:politics",
         "topic:identity",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 15154656,
+      "pages": 352
     },
     {
       "id": "station-eleven",
@@ -392,7 +402,9 @@
         "topic:friendship",
         "section:science-fiction",
         "section:fiction"
-      ]
+      ],
+      "cover": 9344785,
+      "pages": 352
     },
     {
       "id": "sea-tranquility",
@@ -414,7 +426,9 @@
         "topic:art",
         "topic:science",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 13272314,
+      "pages": 272
     },
     {
       "id": "marrow-thieves",
@@ -436,7 +450,9 @@
         "topic:family",
         "topic:identity",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 9384062,
+      "pages": 234
     },
     {
       "id": "five-little-indians",
@@ -460,7 +476,9 @@
         "topic:memory",
         "section:900",
         "section:fiction"
-      ]
+      ],
+      "cover": 15124226,
+      "pages": 304
     },
     {
       "id": "canticle",
@@ -482,7 +500,9 @@
         "topic:science",
         "topic:memory",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 14818591,
+      "pages": 320
     },
     {
       "id": "piranesi",
@@ -506,7 +526,9 @@
         "topic:faith",
         "section:fantasy",
         "section:mystery"
-      ]
+      ],
+      "cover": 15155469,
+      "pages": 272
     },
     {
       "id": "norrell",
@@ -530,7 +552,9 @@
         "topic:books",
         "section:fantasy",
         "section:900"
-      ]
+      ],
+      "cover": 12629095,
+      "pages": 864
     },
     {
       "id": "remains",
@@ -552,7 +576,9 @@
         "topic:memory",
         "topic:class",
         "section:fiction"
-      ]
+      ],
+      "cover": 15241866,
+      "pages": 253
     },
     {
       "id": "klara",
@@ -576,7 +602,9 @@
         "topic:science",
         "section:science-fiction",
         "section:fiction"
-      ]
+      ],
+      "cover": 14689820,
+      "pages": 330
     },
     {
       "id": "beloved",
@@ -600,7 +628,9 @@
         "topic:justice",
         "section:fiction",
         "section:900"
-      ]
+      ],
+      "cover": 15169563,
+      "pages": 321
     },
     {
       "id": "fifth-season",
@@ -622,7 +652,9 @@
         "topic:politics",
         "topic:survival",
         "section:fantasy"
-      ]
+      ],
+      "cover": 14428463,
+      "pages": 494
     },
     {
       "id": "city-we-became",
@@ -644,7 +676,9 @@
         "topic:power",
         "topic:friendship",
         "section:fantasy"
-      ]
+      ],
+      "cover": 14357128,
+      "pages": 436
     },
     {
       "id": "mexican-gothic",
@@ -668,7 +702,9 @@
         "topic:memory",
         "section:horror",
         "section:mystery"
-      ]
+      ],
+      "cover": 10239163,
+      "pages": 352
     },
     {
       "id": "thursday-murder",
@@ -690,7 +726,9 @@
         "topic:memory",
         "topic:justice",
         "section:mystery"
-      ]
+      ],
+      "cover": 15261057,
+      "pages": 449
     },
     {
       "id": "washington-black",
@@ -714,7 +752,9 @@
         "topic:justice",
         "section:900",
         "section:fiction"
-      ]
+      ],
+      "cover": 9249917,
+      "pages": 400
     },
     {
       "id": "midnight-bargain",
@@ -738,7 +778,9 @@
         "topic:money",
         "section:fantasy",
         "section:romance"
-      ]
+      ],
+      "cover": 12649875,
+      "pages": 384
     },
     {
       "id": "tale-time-being",
@@ -760,7 +802,9 @@
         "topic:family",
         "topic:faith",
         "section:fiction"
-      ]
+      ],
+      "cover": 14852504,
+      "pages": 438
     },
     {
       "id": "braiding",
@@ -784,7 +828,9 @@
         "topic:science",
         "section:500",
         "section:300"
-      ]
+      ],
+      "cover": 15239422,
+      "pages": 409
     },
     {
       "id": "thinking-systems",
@@ -808,7 +854,9 @@
         "topic:science",
         "section:100",
         "section:300"
-      ]
+      ],
+      "cover": 15208489,
+      "pages": 240
     },
     {
       "id": "library-book",
@@ -832,7 +880,9 @@
         "topic:memory",
         "section:300",
         "section:900"
-      ]
+      ],
+      "cover": 8260536,
+      "pages": 336
     },
     {
       "id": "moon-crusted",
@@ -854,7 +904,9 @@
         "topic:family",
         "topic:cities",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 12044764,
+      "pages": 224
     },
     {
       "id": "moon-turning",
@@ -876,7 +928,9 @@
         "topic:family",
         "topic:travel",
         "section:science-fiction"
-      ]
+      ],
+      "cover": 14807039,
+      "pages": 320
     },
     {
       "id": "sentence",
@@ -898,7 +952,9 @@
         "topic:justice",
         "topic:memory",
         "section:fiction"
-      ]
+      ],
+      "cover": 12375999,
+      "pages": 400
     },
     {
       "id": "wager",
@@ -946,7 +1002,9 @@
         "topic:art",
         "section:fiction",
         "section:fantasy"
-      ]
+      ],
+      "cover": 13822859,
+      "pages": 400
     },
     {
       "id": "hill-house",
@@ -968,7 +1026,9 @@
         "topic:family",
         "topic:identity",
         "section:horror"
-      ]
+      ],
+      "cover": 12684825,
+      "pages": 246
     },
     {
       "id": "only-good-indians",
@@ -990,7 +1050,9 @@
         "topic:friendship",
         "topic:memory",
         "section:horror"
-      ]
+      ],
+      "cover": 15247409,
+      "pages": 320
     },
     {
       "id": "dracula",
@@ -1012,7 +1074,9 @@
         "topic:travel",
         "topic:power",
         "section:horror"
-      ]
+      ],
+      "cover": 12622155,
+      "pages": 384
     },
     {
       "id": "pet-sematary",
@@ -1034,7 +1098,9 @@
         "topic:family",
         "topic:childhood",
         "section:horror"
-      ]
+      ],
+      "cover": 14651682,
+      "pages": 423
     },
     {
       "id": "bunny",
@@ -1056,7 +1122,9 @@
         "topic:identity",
         "topic:art",
         "section:horror"
-      ]
+      ],
+      "cover": 15208714,
+      "pages": 320
     },
     {
       "id": "pride-prejudice",
@@ -1078,7 +1146,9 @@
         "topic:family",
         "topic:money",
         "section:romance"
-      ]
+      ],
+      "cover": 15095637,
+      "pages": 352
     },
     {
       "id": "hating-game",
@@ -1099,7 +1169,9 @@
         "topic:work",
         "topic:friendship",
         "section:romance"
-      ]
+      ],
+      "cover": 15206889,
+      "pages": 374
     },
     {
       "id": "red-white-royal-blue",
@@ -1121,7 +1193,9 @@
         "topic:identity",
         "topic:friendship",
         "section:romance"
-      ]
+      ],
+      "cover": 13827639,
+      "pages": 432
     },
     {
       "id": "beach-read",
@@ -1143,7 +1217,9 @@
         "topic:work",
         "topic:family",
         "section:romance"
-      ]
+      ],
+      "cover": 12869734,
+      "pages": 376
     },
     {
       "id": "kiss-quotient",
@@ -1165,7 +1241,9 @@
         "topic:identity",
         "topic:family",
         "section:romance"
-      ]
+      ],
+      "cover": 15768444,
+      "pages": 336
     },
     {
       "id": "silent-spring",
@@ -1187,7 +1265,9 @@
         "topic:science",
         "topic:power",
         "section:500"
-      ]
+      ],
+      "cover": 15199104,
+      "pages": 336
     },
     {
       "id": "hidden-life-trees",
@@ -1231,7 +1311,9 @@
         "topic:family",
         "topic:memory",
         "section:500"
-      ]
+      ],
+      "cover": 15625718,
+      "pages": 351
     },
     {
       "id": "immense-world",
@@ -1252,7 +1334,8 @@
         "topic:nature",
         "topic:science",
         "section:500"
-      ]
+      ],
+      "cover": 15276095
     },
     {
       "id": "cosmos",
@@ -1274,7 +1357,9 @@
         "topic:travel",
         "topic:memory",
         "section:500"
-      ]
+      ],
+      "cover": 10601318,
+      "pages": 365
     },
     {
       "id": "meditations",
@@ -1296,7 +1381,9 @@
         "topic:work",
         "topic:faith",
         "section:100"
-      ]
+      ],
+      "cover": 15175524,
+      "pages": 204
     },
     {
       "id": "mans-search",
@@ -1318,7 +1405,9 @@
         "topic:faith",
         "topic:memory",
         "section:100"
-      ]
+      ],
+      "cover": 15353380,
+      "pages": 214
     },
     {
       "id": "thinking-fast-slow",
@@ -1340,7 +1429,9 @@
         "topic:money",
         "topic:work",
         "section:100"
-      ]
+      ],
+      "cover": 15129456,
+      "pages": 528
     },
     {
       "id": "myth-sisyphus",
@@ -1362,7 +1453,9 @@
         "topic:identity",
         "topic:faith",
         "section:100"
-      ]
+      ],
+      "cover": 15326129,
+      "pages": 162
     },
     {
       "id": "how-to-live",
@@ -1384,7 +1477,9 @@
         "topic:books",
         "topic:memory",
         "section:100"
-      ]
+      ],
+      "cover": 12025309,
+      "pages": 416
     },
     {
       "id": "ways-of-seeing",
@@ -1406,7 +1501,9 @@
         "topic:class",
         "topic:power",
         "section:700"
-      ]
+      ],
+      "cover": 15138302,
+      "pages": 166
     },
     {
       "id": "steal-like-artist",
@@ -1428,7 +1525,9 @@
         "topic:work",
         "topic:books",
         "section:700"
-      ]
+      ],
+      "cover": 7284187,
+      "pages": 160
     },
     {
       "id": "just-kids",
@@ -1450,7 +1549,9 @@
         "topic:friendship",
         "topic:cities",
         "section:700"
-      ]
+      ],
+      "cover": 6671098,
+      "pages": 320
     },
     {
       "id": "creative-act",
@@ -1472,7 +1573,9 @@
         "topic:work",
         "topic:identity",
         "section:700"
-      ]
+      ],
+      "cover": 14813663,
+      "pages": 432
     },
     {
       "id": "understanding-comics",
@@ -1494,7 +1597,9 @@
         "topic:books",
         "topic:identity",
         "section:700"
-      ]
+      ],
+      "cover": 10497945,
+      "pages": 215
     },
     {
       "id": "salt-fat-acid-heat",
@@ -1516,7 +1621,9 @@
         "topic:science",
         "topic:art",
         "section:600"
-      ]
+      ],
+      "cover": 8315567,
+      "pages": 475
     },
     {
       "id": "kitchen-confidential",
@@ -1538,7 +1645,9 @@
         "topic:cities",
         "topic:class",
         "section:600"
-      ]
+      ],
+      "cover": 15139804,
+      "pages": 320
     },
     {
       "id": "jerusalem",
@@ -1560,7 +1669,9 @@
         "topic:family",
         "topic:memory",
         "section:600"
-      ]
+      ],
+      "cover": 14828755,
+      "pages": 320
     },
     {
       "id": "cooked",
@@ -1582,7 +1693,9 @@
         "topic:nature",
         "topic:work",
         "section:600"
-      ]
+      ],
+      "cover": 12624882,
+      "pages": 475
     },
     {
       "id": "food-lab",
@@ -1604,7 +1717,9 @@
         "topic:work",
         "topic:family",
         "section:600"
-      ]
+      ],
+      "cover": 8355275,
+      "pages": 958
     }
   ]
 }
